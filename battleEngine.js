@@ -1855,23 +1855,56 @@ function stepGameFrame(now) {
       } },
       ...companions
         .filter(c => c.summonTimeLeft > 0)
-        .map(c => ({
-          y: c.id === 'buru' ? hero.y + 2 : hero.y + c.offsetY,
-          draw: () => {
-            const lungeOffset = Math.sin((c.lunge || 0) * Math.PI) * 10;
-            const cx = hero.x + c.offsetX + lungeOffset;
-            const cy = hero.y + c.offsetY;
-            drawCompanion(bCtx, c.id, cx, cy, hero.animTime, 1.08);
-            // Mini remaining 30m summon timer tag above companion
-            bCtx.save();
-            bCtx.font = '700 8px "Noto Sans KR", sans-serif';
-            bCtx.fillStyle = 'rgba(15, 23, 42, 0.75)';
-            bCtx.fillRect(cx - 16, cy - 34, 32, 10);
-            bCtx.fillStyle = '#6ee7b7';
-            bCtx.fillText(formatSummonTime(c.summonTimeLeft), cx - 13, cy - 26);
-            bCtx.restore();
+        .map((c, idx, arr) => {
+          const total = arr.length;
+          // Spread up to 30+ active pets cleanly across sky arc, upper band, and flanking ground without overlapping!
+          const skyCount = Math.min(total, 12);
+          const groundCount = Math.max(0, Math.min(total - skyCount, 8));
+          const midCount = Math.max(0, total - skyCount - groundCount);
+
+          let cx, cy, petScale;
+          if (idx < skyCount) {
+            // Sky / Upper air formation spanning across width
+            const frac = skyCount === 1 ? 0.5 : idx / (skyCount - 1);
+            cx = 42 + frac * (LOGICAL_WIDTH - 84);
+            cy = 74 + Math.sin(frac * Math.PI) * 14 + (idx % 2) * 16;
+            petScale = total > 10 ? 0.86 : 0.98;
+          } else if (idx < skyCount + groundCount) {
+            // Flanking formation around hero & mid-field ground
+            const gIdx = idx - skyCount;
+            const frac = groundCount === 1 ? 0.5 : gIdx / (groundCount - 1);
+            cx = 28 + frac * (LOGICAL_WIDTH - 65);
+            cy = 186 + (gIdx % 3) * 18;
+            petScale = total > 10 ? 0.88 : 1.02;
+          } else {
+            // Extra overflow row cleanly placed in upper-mid sky
+            const mIdx = idx - skyCount - groundCount;
+            const frac = midCount === 1 ? 0.5 : mIdx / Math.max(1, midCount - 1);
+            cx = 56 + frac * (LOGICAL_WIDTH - 112);
+            cy = 114 + (mIdx % 2) * 18;
+            petScale = 0.84;
           }
-        })),
+
+          return {
+            y: cy,
+            draw: () => {
+              const lungeOffset = Math.sin((c.lunge || 0) * Math.PI) * 8;
+              const bobY = Math.sin(hero.animTime * 4.5 + idx * 1.1) * 2.5;
+              const dx = cx + lungeOffset;
+              const dy = cy + bobY;
+              drawCompanion(bCtx, c.id, dx, dy, hero.animTime, petScale);
+              // Compact timer pill without overlapping neighbors
+              bCtx.save();
+              bCtx.font = '800 7.5px "Noto Sans KR", sans-serif';
+              bCtx.textAlign = 'center';
+              bCtx.fillStyle = 'rgba(9, 13, 22, 0.78)';
+              bCtx.fillRect(dx - 15, dy - 28 * petScale - 8, 30, 9.5);
+              bCtx.fillStyle = '#6ee7b7';
+              bCtx.fillText(formatSummonTime(c.summonTimeLeft), dx, dy - 28 * petScale - 0.5);
+              bCtx.restore();
+            }
+          };
+        }),
       ...monsters.map(m => ({ y: m.y, draw: () => drawMonster(bCtx, m) })),
       ...stampedes.map(st => ({
         y: st.y,
