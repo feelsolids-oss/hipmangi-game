@@ -7,7 +7,7 @@
 // ==================== 🍖 JINAN BLACK PORK BBQ & 🦝 GOLDEN CARROT THIEF LOGIC ====================
 let heroBubbleText = '';
 let heroBubbleTimer = 0;
-const HERO_BUBBLE_INTERVAL_SEC = 5.0;
+const HERO_BUBBLE_INTERVAL_SEC = 10.0;
 let heroBubbleCycleTimer = 0.8;
 
 function getBbqCost() {
