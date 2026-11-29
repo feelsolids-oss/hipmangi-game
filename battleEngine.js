@@ -7,6 +7,8 @@
 // ==================== 🍖 JINAN BLACK PORK BBQ & 🦝 GOLDEN CARROT THIEF LOGIC ====================
 let heroBubbleText = '';
 let heroBubbleTimer = 0;
+const HERO_BUBBLE_INTERVAL_SEC = 5.0;
+let heroBubbleCycleTimer = 0.8;
 
 function getBbqCost() {
   if (bbqPartyCount === 0) return 0; // First Jinan Black Pork BBQ tasting is FREE!
@@ -732,11 +734,7 @@ function checkMonsterDeaths() {
     if (m.hp <= 0) {
       addFeverCharge(m.isBoss ? 25 : (m.type === 'goldenThief' ? 35 : 4.5));
       const earnedGold = Math.round(m.gold * getGoldMultiplier());
-      if (m.type !== 'goldenThief') {
-        heroBubbleText = HIPMANGI_KILL_BANTER_40[hipmangiBanterIdx % HIPMANGI_KILL_BANTER_40.length];
-        hipmangiBanterIdx++;
-        heroBubbleTimer = 2.8;
-      }
+
       gold += earnedGold;
       damageTexts.push({
         x: m.x,
@@ -1096,6 +1094,15 @@ function stepGameFrame(now) {
   }
   if (hero.roarTimer > 0) {
     hero.roarTimer -= rawDt;
+  }
+  heroBubbleCycleTimer -= rawDt;
+  if (heroBubbleCycleTimer <= 0) {
+    heroBubbleCycleTimer = HERO_BUBBLE_INTERVAL_SEC;
+    if (typeof HIPMANGI_KILL_BANTER_40 !== 'undefined' && HIPMANGI_KILL_BANTER_40.length > 0) {
+      heroBubbleText = HIPMANGI_KILL_BANTER_40[hipmangiBanterIdx % HIPMANGI_KILL_BANTER_40.length];
+      hipmangiBanterIdx++;
+      heroBubbleTimer = HERO_BUBBLE_INTERVAL_SEC;
+    }
   }
   if (heroBubbleTimer > 0) {
     heroBubbleTimer = Math.max(0, heroBubbleTimer - rawDt);
