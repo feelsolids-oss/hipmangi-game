@@ -62,6 +62,69 @@ function syncIntroUI() {
   }
 }
 
+function triggerIntroSkillShowcase() {
+  // #2: 프롤로그 -> 타이틀/아지트 진입 시 샤베트슬랑이 & 당근 메테오 이펙트 쇼케이스!
+  if (typeof sherbetPuddles !== 'undefined' && typeof shockwaves !== 'undefined' && typeof particles !== 'undefined') {
+    sherbetPuddles.push({
+      x: 230,
+      y: 162,
+      rx: 88,
+      ry: 16,
+      life: 5.0,
+      maxLife: 5.0,
+      anim: 0
+    });
+    shockwaves.push({
+      x: 230,
+      y: 162,
+      r: 18,
+      maxR: 155,
+      life: 0.45,
+      maxLife: 0.45
+    });
+    const colors = ['#22d3ee', '#f472b6', '#ff7b00', '#fde047', '#6ee7b7'];
+    for (let k = 0; k < 28; k++) {
+      const ang = (k / 28) * Math.PI * 2;
+      const spd = 65 + Math.random() * 165;
+      particles.push({
+        x: 230,
+        y: 155,
+        vx: Math.cos(ang) * spd,
+        vy: Math.sin(ang) * spd - 30,
+        color: colors[k % colors.length],
+        size: 4.5 + Math.random() * 4,
+        life: 0.65
+      });
+    }
+  }
+  for (let i = 0; i < 16; i++) {
+    agiteParticles.push({
+      x: 225 + (Math.random() - 0.5) * 36,
+      y: 148,
+      vx: (Math.random() - 0.5) * 140,
+      vy: -60 - Math.random() * 95,
+      color: i % 2 === 0 ? '#22d3ee' : '#fde047',
+      life: 0.85
+    });
+  }
+}
+
+function applyFirstWelcomeBonusIfNeeded() {
+  // #3: 첫 접속 옥탑방 웰컴 보너스
+  if (welcomeBonusClaimed) return;
+  welcomeBonusClaimed = true;
+  gold += 150;
+  if (WEAPONS && WEAPONS.carrotBasic) {
+    WEAPONS.carrotBasic.unlocked = true;
+    WEAPONS.carrotBasic.count = Math.max(1, WEAPONS.carrotBasic.count) + 1;
+  }
+  agiteJump = 1.0;
+  setRandomSpeech('"월세 독촉 대신 웰컴 당근 +150G 도착!! 오늘부터 인생역전 시작이다~ 🥕✨"');
+  showToast('🎁 옥탑방 웰컴 보너스! 💰+150G & 생당근 +1개 지급!');
+  updateUI();
+  renderAgiteTab(true);
+}
+
 function handleIntroTap() {
   ensureAudio();
   if (introStep < 4) {
@@ -77,7 +140,7 @@ function handleIntroTap() {
     }
     syncIntroUI();
   } else {
-    // Enter the Game from Main Title Poster -> fade out 20s opening tune & start main BGM!
+    // Enter the Game from Main Title Poster -> fade out 20s opening tune, start main BGM & trigger #2 + #3!
     stopOpeningTune();
     introActive = false;
     introComicSeen = true;
@@ -87,6 +150,8 @@ function handleIntroTap() {
     if (bgmEnabled) startBgmLoop();
     syncIntroUI();
     resizeCanvases();
+    triggerIntroSkillShowcase();
+    applyFirstWelcomeBonusIfNeeded();
     saveGameData(false);
   }
 }

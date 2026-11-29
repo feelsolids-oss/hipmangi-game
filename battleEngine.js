@@ -339,6 +339,14 @@ function startAdventure() {
   startBgmLoop();
   const lm = getJinanLandmark(stage);
   showToast(`${lm.badge} 출정!`);
+  if (firstAdventureThiefPending && !isDungeonRaid) {
+    firstAdventureThiefPending = false;
+    setTimeout(() => {
+      if (gameState === 'PLAYING' && !isDungeonRaid) {
+        spawnGoldenCarrotThief(false);
+      }
+    }, 350);
+  }
   updateUI();
 }
 
