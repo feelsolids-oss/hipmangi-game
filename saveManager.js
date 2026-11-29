@@ -39,6 +39,7 @@ function saveGameData(showBadgePulse = false) {
       unlockedHomeTier,
       displayedHomeTier,
       introComicSeen,
+      claimedMissionIds: [...claimedMissionIds],
       autoSkillUnlocked,
       autoSkillEnabled,
       claimedCodexIds: [...claimedCodexIds],
@@ -175,6 +176,9 @@ function loadGameData() {
       displayedHomeTier = Math.max(0, Math.min(unlockedHomeTier, data.displayedHomeTier));
     }
     if (typeof data.introComicSeen === 'boolean') introComicSeen = data.introComicSeen;
+    if (Array.isArray(data.claimedMissionIds)) {
+      claimedMissionIds = data.claimedMissionIds.filter(id => JINAN_MISSIONS.some(m => m.id === id));
+    }
     if (typeof data.autoSkillUnlocked === 'boolean') autoSkillUnlocked = data.autoSkillUnlocked;
     if (typeof data.autoSkillEnabled === 'boolean') autoSkillEnabled = data.autoSkillEnabled;
     if (Array.isArray(data.claimedCodexIds)) {

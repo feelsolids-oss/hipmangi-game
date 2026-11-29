@@ -754,8 +754,9 @@ function checkMonsterDeaths() {
         if (m.type === 'ginsengGolem') {
           defeatedRaidBoss = true;
         } else {
-          keys += 1;
-          showToast(`🎉 ${stage}층 보스 격파! 황금 열쇠 🔑+1 획득!`);
+          const timeBonus = isDungeonRaid ? 0 : 1;
+          keys += 1 + timeBonus;
+          showToast(`🎉 ${stage}층 보스 격파! 황금 열쇠 🔑+${1 + timeBonus} 획득(격파 보너스 포함)!`);
         }
       }
       monsters.splice(i, 1);

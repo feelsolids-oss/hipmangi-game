@@ -3521,6 +3521,124 @@ function buyArtifact(artId) {
   saveGameData(true);
 }
 
+// ==================== 🎯 SHORT-TERM MILESTONE MISSIONS & REBIRTH STEP-UP ====================
+let claimedMissionIds = [];
+
+const JINAN_MISSIONS = [
+  {
+    id: 'thiefCatch1',
+    icon: '🦝',
+    title: '황금 당근 도둑 1회 검거',
+    desc: '돌발 출현하는 당근 도둑을 터치·공격해 잡기',
+    keyReward: 2,
+    goldReward: 250,
+    check: () => WEAPON_ORDER.slice(1).some(wId => WEAPONS[wId].unlocked) || keys >= 1 || bbqPartyCount >= 1
+  },
+  {
+    id: 'bbqFeast1',
+    icon: '🍖',
+    title: '옥탑방 흑돼지 바비큐 개시',
+    desc: '진안 흑돼지 바비큐 파티를 1회 이상 켜기',
+    keyReward: 2,
+    goldReward: 300,
+    check: () => bbqPartyCount >= 1 || bbqBuffTimeLeft > 0
+  },
+  {
+    id: 'stage5Push',
+    icon: '⛰️',
+    title: '마이산 고지 5층 돌파',
+    desc: '최고 5층 도달 (필살기 AUTO 해금 구간)',
+    keyReward: 3,
+    goldReward: 600,
+    check: () => Math.max(stage, maxStage) >= 5
+  },
+  {
+    id: 'weaponMerge1',
+    icon: '🔨',
+    title: '대장간 상위 무기 1종 이상 해금',
+    desc: '무기 뽑기 또는 3합성으로 상위 무기 획득',
+    keyReward: 3,
+    goldReward: 800,
+    check: () => ['carrotMic', 'horseshoeBoomerang', 'ginsengNunchaku', 'yongdamSpeaker', 'maisanSword'].some(id => WEAPONS[id].unlocked)
+  },
+  {
+    id: 'homeMove1',
+    icon: '🏕️',
+    title: '글램핑장 이상 아지트 이사',
+    desc: '아지트 부동산에서 Lv.2 이상으로 승급',
+    keyReward: 4,
+    goldReward: 1500,
+    check: () => unlockedHomeTier >= 1
+  },
+  {
+    id: 'stage12Push',
+    icon: '🏯',
+    title: '한옥별장 구간 12층 돌파',
+    desc: '최고 12층 도달 및 보스 연쇄 격파',
+    keyReward: 6,
+    goldReward: 3500,
+    check: () => Math.max(stage, maxStage) >= 12
+  }
+];
+
+function getClaimableMissions() {
+  return JINAN_MISSIONS.filter(m => !claimedMissionIds.includes(m.id) && m.check());
+}
+
+function getNextRebirthMilestone() {
+  const curRef = Math.max(stage, maxStage);
+  const curKeys = getRebirthKeyReward();
+  if (curRef < 2) {
+    return { nextStage: 2, nextKeys: Math.floor(1 * 2 + Math.pow(1, 1.35)), deltaKeys: Math.floor(1 * 2 + Math.pow(1, 1.35)) };
+  }
+  const nextStg = curRef + 1;
+  const nextKeys = Math.floor((nextStg - 1) * 2 + Math.pow(nextStg - 1, 1.35));
+  return {
+    nextStage: nextStg,
+    nextKeys,
+    deltaKeys: Math.max(1, nextKeys - curKeys)
+  };
+}
+
+function claimMissionReward(missionId) {
+  const m = JINAN_MISSIONS.find(item => item.id === missionId);
+  if (!m || claimedMissionIds.includes(missionId) || !m.check()) return;
+  claimedMissionIds.push(missionId);
+  keys += m.keyReward;
+  const bonusGold = Math.round(m.goldReward * getGoldMultiplier());
+  gold += bonusGold;
+  ensureAudio();
+  playTone(587.3, 0.1, 'triangle', 0.07);
+  setTimeout(() => playTone(880, 0.2, 'triangle', 0.08), 90);
+  showToast(`🎯 [${m.title}] 달성! 🔑+${m.keyReward} · 💰+${bonusGold.toLocaleString()}G 수령!`);
+  renderAgiteTab(true);
+  updateUI();
+  saveGameData(true);
+}
+
+function claimAllAvailableMissions() {
+  const readyList = getClaimableMissions();
+  if (readyList.length === 0) return;
+  let sumKeys = 0;
+  let sumGold = 0;
+  const mult = getGoldMultiplier();
+  readyList.forEach(m => {
+    claimedMissionIds.push(m.id);
+    sumKeys += m.keyReward;
+    sumGold += Math.round(m.goldReward * mult);
+  });
+  keys += sumKeys;
+  gold += sumGold;
+  ensureAudio();
+  playTone(523.2, 0.1, 'triangle', 0.07);
+  setTimeout(() => playTone(784.0, 0.12, 'triangle', 0.08), 90);
+  setTimeout(() => playTone(1046.5, 0.24, 'triangle', 0.09), 180);
+  showToast(`🎯 목표 미션 ${readyList.length}건 일괄 수령! 🔑+${sumKeys} · 💰+${sumGold.toLocaleString()}G!`);
+  renderAgiteTab(true);
+  updateUI();
+  saveGameData(true);
+}
+
 function getRebirthKeyReward() {
   const refStage = Math.max(stage, maxStage);
   if (refStage < 2) return 0;
@@ -3629,7 +3747,22 @@ function renderAgiteTab(rebuild = false) {
   if (currentAgiteTab === 'quest') {
     const curHome = getActiveHomeStats();
     const qSpdPct = Math.round(curHome.questSpdBonus * 100);
+    const readyMissions = getClaimableMissions();
+    const nextClaimable = readyMissions[0];
+    const missionBannerHtml = nextClaimable
+      ? `
+      <div class="flex items-center justify-between gap-2 bg-gradient-to-r from-amber-500/20 via-orange-500/20 to-rose-500/20 border border-amber-400/60 px-2.5 py-2 rounded-xl mb-0.5 shadow">
+        <div class="min-w-0">
+          <div class="text-[11px] font-black text-amber-200 truncate">🎯 목표 달성! ${nextClaimable.icon} ${nextClaimable.title} (${readyMissions.length}건)</div>
+          <div class="text-[10px] text-amber-100/85 truncate">보상: 🔑+${nextClaimable.keyReward} · 💰+${Math.round(nextClaimable.goldReward * getGoldMultiplier()).toLocaleString()}G</div>
+        </div>
+        <button onclick="${readyMissions.length > 1 ? 'claimAllAvailableMissions()' : `claimMissionReward('${nextClaimable.id}')`}" class="game-btn-gold px-2.5 py-1.5 rounded-lg text-[11px] font-black whitespace-nowrap cursor-pointer">
+          ${readyMissions.length > 1 ? `🎁 일괄수령(${readyMissions.length})` : '🎁 보상받기'}
+        </button>
+      </div>`
+      : '';
     box.innerHTML = `
+      ${missionBannerHtml}
       <div class="flex items-center justify-between bg-emerald-950/50 border border-emerald-500/35 px-2.5 py-1.5 rounded-xl mb-0.5">
         <div class="min-w-0">
           <div class="text-[11px] font-black text-emerald-200 truncate">${curHome.icon} 현재 아지트: ${curHome.name}</div>
@@ -3845,6 +3978,7 @@ function renderAgiteTab(rebuild = false) {
     `;
   } else if (currentAgiteTab === 'rebirth') {
     const reward = getRebirthKeyReward();
+    const stepUp = getNextRebirthMilestone();
     box.innerHTML = `
       <div class="bg-[#20283a] p-3.5 rounded-2xl border border-slate-700 flex flex-col gap-2.5">
         <div class="flex items-center justify-between">
@@ -3854,9 +3988,15 @@ function renderAgiteTab(rebuild = false) {
         <p class="text-xs text-slate-300 leading-relaxed">
           1층으로 돌아가 골드와 일반 강화를 초기화하는 대신 <strong class="text-amber-300">🔑 황금 편자 열쇠</strong>를 획득합니다. <strong class="text-sky-300">소환 중인 동료 타이머·강화 레벨과 유물은 영구 유지</strong>됩니다!
         </p>
-        <div class="bg-slate-900/90 p-2.5 rounded-xl border border-slate-800 flex items-center justify-between">
-          <span class="text-xs font-bold text-slate-300">지금 환생 시 획득 열쇠</span>
-          <span class="text-sm font-black text-amber-300">🔑 +${reward}개</span>
+        <div class="bg-slate-900/90 p-2.5 rounded-xl border border-slate-800 flex flex-col gap-1.5">
+          <div class="flex items-center justify-between">
+            <span class="text-xs font-bold text-slate-300">지금 환생 시 획득 열쇠</span>
+            <span class="text-sm font-black text-amber-300">🔑 +${reward}개</span>
+          </div>
+          <div class="flex items-center justify-between pt-1.5 border-t border-slate-800 text-[11px]">
+            <span class="font-bold text-cyan-300">📈 ${stepUp.nextStage}층 돌파 시 예상 열쇠</span>
+            <span class="font-black text-emerald-300">🔑 +${stepUp.nextKeys}개 (+${stepUp.deltaKeys} 추가!)</span>
+          </div>
         </div>
         <button onclick="triggerRebirth()" ${reward <= 0 ? 'disabled' : ''} class="game-btn-sonic w-full py-3 rounded-xl text-xs sm:text-sm font-black text-white">
           ${reward <= 0 ? '2층 이상 돌파 시 환생 가능' : (rebirthConfirmPending ? `⚠️ 정말 환생할까요? (한 번 더 누르면 +${reward}🔑 획득)` : `🔄 지금 환생하기 (+${reward} 🔑)`)}
