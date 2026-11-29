@@ -935,10 +935,39 @@ const artifacts = {
 
 // 4 Summonable Spirit/Guardian Companions (소환 시 기본 버프 즉시 적용 + 30분간 직접 공격!)
 const SUMMON_DURATION_SEC = 1800; // 30 minutes (30 * 60s)
+// ==================== 🐾 30 JINAN PETS (기존 4종 기본 유지 + 일자별 출석 13종 + 성과 달성 13종) ====================
+let loginDays = 1;
+let lastLoginDateStr = '';
+
+function getTodayDateKey() {
+  const d = new Date();
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+}
+
+function recordDailyLoginAttendance(silent = false) {
+  const today = getTodayDateKey();
+  if (!lastLoginDateStr) {
+    lastLoginDateStr = today;
+    loginDays = Math.max(1, loginDays);
+    return false;
+  }
+  if (lastLoginDateStr !== today) {
+    lastLoginDateStr = today;
+    loginDays += 1;
+    if (!silent) {
+      showToast(`📅 새날 출석 완료! 누적 접속 ${loginDays}일차 달성!`);
+    }
+    return true;
+  }
+  return false;
+}
+
 const companions = [
   {
     id: 'hyobi',
     icon: '🐯',
+    unlockType: 'base',
+    unlockCondLabel: '기본 동료',
     name: '효심깊은 호랑이정령 효비',
     shortName: '호랑이 효비',
     role: '기본 버프: 공격력 +25% · 30분간 화염 발톱 직접 공격 (강화 시 공·화력 상승)',
@@ -953,6 +982,9 @@ const companions = [
     cd: 0.4,
     lunge: 0,
     dmgMult: 1.15,
+    buffAtk: 0.25,
+    buffHp: 0,
+    buffGold: 0,
     offsetX: -36,
     offsetY: -12,
     agiteX: 155,
@@ -961,6 +993,8 @@ const companions = [
   {
     id: 'bangul',
     icon: '💧',
+    unlockType: 'base',
+    unlockCondLabel: '기본 동료',
     name: '운일암반일암 물의정령 방울이',
     shortName: '물의정령 방울이',
     role: '기본 버프: 최대체력 +30% · 30분간 청정 물방울 공격 및 타격 시 체력 3% 회복',
@@ -975,6 +1009,9 @@ const companions = [
     cd: 0.8,
     lunge: 0,
     dmgMult: 1.0,
+    buffAtk: 0,
+    buffHp: 0.30,
+    buffGold: 0,
     offsetX: -26,
     offsetY: -44,
     agiteX: 282,
@@ -983,6 +1020,8 @@ const companions = [
   {
     id: 'tabi',
     icon: '🗿',
+    unlockType: 'base',
+    unlockCondLabel: '기본 동료',
     name: '마이산 탑사의 정령 타비',
     shortName: '탑사정령 타비',
     role: '기본 버프: 골드획득 +30% · 30분간 신비 돌탑 투척(넉백) 공격',
@@ -997,6 +1036,9 @@ const companions = [
     cd: 1.1,
     lunge: 0,
     dmgMult: 1.65,
+    buffAtk: 0,
+    buffHp: 0,
+    buffGold: 0.30,
     offsetX: -48,
     offsetY: 12,
     agiteX: 332,
@@ -1005,6 +1047,8 @@ const companions = [
   {
     id: 'buru',
     icon: '☕',
+    unlockType: 'stage',
+    unlockCondLabel: '51층 돌파 해금',
     name: '진안군의 수호자 브루',
     shortName: '수호자 브루',
     role: '50층 돌파 동료 · 기본 버프: 총공격력 +60% · 30분간 에스프레소 4중 광역 공격',
@@ -1012,19 +1056,72 @@ const companions = [
     unlocked: false,
     lv: 1,
     summonTimeLeft: 0,
-    reqStage: 51, // 50스테이지 돌파(51층 도달) 시 소환 해금!
+    reqStage: 51,
     summonCost: 2000,
     upgradeCost: 3200,
     atkInterval: 1.25,
     cd: 0.3,
     lunge: 0,
     dmgMult: 2.6,
+    buffAtk: 0.60,
+    buffHp: 0,
+    buffGold: 0,
     offsetX: 4,
     offsetY: -110,
     agiteX: 170,
     agiteY: 68
-  }
+  },
+  { id: 'pet_maisan_meng', icon: '🐱', unlockType: 'login', reqDays: 1, unlockCondLabel: '출석 1일차 해금', name: '마이산 돌탑 멩멩이', shortName: '돌탑 멩멩이', role: '1일차 출석 펫 · 공격력 +12% & 돌탑 기운 탄환', buffSummary: '공격력 +12%', unlocked: false, lv: 1, summonTimeLeft: 0, reqStage: 1, summonCost: 60, upgradeCost: 120, atkInterval: 1.6, cd: 0.4, lunge: 0, dmgMult: 1.1, buffAtk: 0.12, buffHp: 0, buffGold: 0, offsetX: -20, offsetY: -24, agiteX: 195, agiteY: 158 },
+  { id: 'pet_unilam_gajae', icon: '🦀', unlockType: 'login', reqDays: 2, unlockCondLabel: '출석 2일차 해금', name: '운일암 계곡 집게가재', shortName: '계곡 집게가재', role: '2일차 출석 펫 · 최대체력 +14% & 물보라 집게 공격', buffSummary: '최대체력 +14%', unlocked: false, lv: 1, summonTimeLeft: 0, reqStage: 1, summonCost: 80, upgradeCost: 150, atkInterval: 1.7, cd: 0.5, lunge: 0, dmgMult: 1.15, buffAtk: 0, buffHp: 0.14, buffGold: 0, offsetX: -32, offsetY: 4, agiteX: 255, agiteY: 168 },
+  { id: 'pet_yongdam_duck', icon: '🦆', unlockType: 'login', reqDays: 3, unlockCondLabel: '출석 3일차 해금', name: '용담호 노을 물오리', shortName: '노을 물오리', role: '3일차 출석 펫 · 골드획득 +14% & 노을 파동 공격', buffSummary: '골드 +14%', unlocked: false, lv: 1, summonTimeLeft: 0, reqStage: 1, summonCost: 100, upgradeCost: 180, atkInterval: 1.65, cd: 0.5, lunge: 0, dmgMult: 1.15, buffAtk: 0, buffHp: 0, buffGold: 0.14, offsetX: -18, offsetY: 14, agiteX: 270, agiteY: 154 },
+  { id: 'pet_ginseng_sprout', icon: '🌱', unlockType: 'login', reqDays: 4, unlockCondLabel: '출석 4일차 해금', name: '진안 홍삼 새싹이', shortName: '홍삼 새싹이', role: '4일차 출석 펫 · 공격력 +15% & 사포닌 새싹탄', buffSummary: '공격력 +15%', unlocked: false, lv: 1, summonTimeLeft: 0, reqStage: 1, summonCost: 120, upgradeCost: 210, atkInterval: 1.55, cd: 0.4, lunge: 0, dmgMult: 1.2, buffAtk: 0.15, buffHp: 0, buffGold: 0, offsetX: -40, offsetY: -22, agiteX: 145, agiteY: 142 },
+  { id: 'pet_blackpork_pig', icon: '🐷', unlockType: 'login', reqDays: 5, unlockCondLabel: '출석 5일차 해금', name: '고원 흑돼지 꿀꿀이', shortName: '흑돼지 꿀꿀이', role: '5일차 출석 펫 · 골드획득 +18% & 육즙 돌진 공격', buffSummary: '골드 +18%', unlocked: false, lv: 1, summonTimeLeft: 0, reqStage: 1, summonCost: 140, upgradeCost: 240, atkInterval: 1.7, cd: 0.6, lunge: 0, dmgMult: 1.25, buffAtk: 0, buffHp: 0, buffGold: 0.18, offsetX: -52, offsetY: -4, agiteX: 315, agiteY: 156 },
+  { id: 'pet_jeongcheon_sq', icon: '🐿️', unlockType: 'login', reqDays: 6, unlockCondLabel: '출석 6일차 해금', name: '정천면 산골 다람쥐', shortName: '산골 다람쥐', role: '6일차 출석 펫 · 공격력 +18% & 도토리 연사', buffSummary: '공격력 +18%', unlocked: false, lv: 1, summonTimeLeft: 0, reqStage: 1, summonCost: 160, upgradeCost: 280, atkInterval: 1.4, cd: 0.3, lunge: 0, dmgMult: 1.2, buffAtk: 0.18, buffHp: 0, buffGold: 0, offsetX: -14, offsetY: -36, agiteX: 205, agiteY: 132 },
+  { id: 'pet_jucheon_fox', icon: '🦊', unlockType: 'login', reqDays: 7, unlockCondLabel: '출석 7일차 해금', name: '주천면 구름여우', shortName: '구름여우', role: '7일차 출석 펫 · 공격력 +20% & 여우불 탄환', buffSummary: '공격력 +20%', unlocked: false, lv: 1, summonTimeLeft: 0, reqStage: 1, summonCost: 190, upgradeCost: 320, atkInterval: 1.5, cd: 0.4, lunge: 0, dmgMult: 1.3, buffAtk: 0.20, buffHp: 0, buffGold: 0, offsetX: -28, offsetY: -28, agiteX: 240, agiteY: 128 },
+  { id: 'pet_maryeong_firefly', icon: '✨', unlockType: 'login', reqDays: 8, unlockCondLabel: '출석 8일차 해금', name: '마령면 고원 반딧불', shortName: '고원 반딧불', role: '8일차 출석 펫 · 최대체력 +20% & 반짝 섬광탄', buffSummary: '최대체력 +20%', unlocked: false, lv: 1, summonTimeLeft: 0, reqStage: 1, summonCost: 220, upgradeCost: 360, atkInterval: 1.55, cd: 0.5, lunge: 0, dmgMult: 1.25, buffAtk: 0, buffHp: 0.20, buffGold: 0, offsetX: -44, offsetY: -32, agiteX: 165, agiteY: 118 },
+  { id: 'pet_baegun_owl', icon: '🦉', unlockType: 'login', reqDays: 9, unlockCondLabel: '출석 9일차 해금', name: '백운면 별빛 부엉이', shortName: '별빛 부엉이', role: '9일차 출석 펫 · 공격력 +22% & 야간 급습탄', buffSummary: '공격력 +22%', unlocked: false, lv: 1, summonTimeLeft: 0, reqStage: 1, summonCost: 260, upgradeCost: 420, atkInterval: 1.5, cd: 0.4, lunge: 0, dmgMult: 1.35, buffAtk: 0.22, buffHp: 0, buffGold: 0, offsetX: -8, offsetY: -48, agiteX: 295, agiteY: 115 },
+  { id: 'pet_seongsu_chip', icon: '🦔', unlockType: 'login', reqDays: 10, unlockCondLabel: '출석 10일차 해금', name: '성수면 단풍 고슴도치', shortName: '단풍 고슴도치', role: '10일차 출석 펫 · 최대체력 +24% & 단풍 가시탄', buffSummary: '최대체력 +24%', unlocked: false, lv: 1, summonTimeLeft: 0, reqStage: 1, summonCost: 300, upgradeCost: 480, atkInterval: 1.6, cd: 0.4, lunge: 0, dmgMult: 1.3, buffAtk: 0, buffHp: 0.24, buffGold: 0, offsetX: -38, offsetY: 16, agiteX: 215, agiteY: 174 },
+  { id: 'pet_bugwi_frog', icon: '🐸', unlockType: 'login', reqDays: 11, unlockCondLabel: '출석 11일차 해금', name: '부귀면 맑은샘 개구리', shortName: '맑은샘 개구리', role: '11일차 출석 펫 · 골드획득 +24% & 청정 혀치기', buffSummary: '골드 +24%', unlocked: false, lv: 1, summonTimeLeft: 0, reqStage: 1, summonCost: 340, upgradeCost: 540, atkInterval: 1.45, cd: 0.3, lunge: 0, dmgMult: 1.3, buffAtk: 0, buffHp: 0, buffGold: 0.24, offsetX: -22, offsetY: 18, agiteX: 260, agiteY: 176 },
+  { id: 'pet_ancheon_heron', icon: '🦢', unlockType: 'login', reqDays: 12, unlockCondLabel: '출석 12일차 해금', name: '안천면 노을 백로', shortName: '노을 백로', role: '12일차 출석 펫 · 공격력 +26% & 호수 깃털탄', buffSummary: '공격력 +26%', unlocked: false, lv: 1, summonTimeLeft: 0, reqStage: 1, summonCost: 400, upgradeCost: 620, atkInterval: 1.5, cd: 0.4, lunge: 0, dmgMult: 1.4, buffAtk: 0.26, buffHp: 0, buffGold: 0, offsetX: -54, offsetY: -18, agiteX: 135, agiteY: 152 },
+  { id: 'pet_jinaneup_rabbit', icon: '🐇', unlockType: 'login', reqDays: 14, unlockCondLabel: '출석 14일차 해금', name: '진안읍 황금 당근토끼', shortName: '황금 당근토끼', role: '14일차 출석 펫 · 공격력 +28% & 골드 +25%', buffSummary: '공+28%·골드+25%', unlocked: false, lv: 1, summonTimeLeft: 0, reqStage: 1, summonCost: 500, upgradeCost: 750, atkInterval: 1.35, cd: 0.3, lunge: 0, dmgMult: 1.5, buffAtk: 0.28, buffHp: 0, buffGold: 0.25, offsetX: -16, offsetY: 8, agiteX: 285, agiteY: 162 },
+  { id: 'pet_ach_toad', icon: '🐲', unlockType: 'achieve', reqDesc: '최고 3층 도달 (명물도감 오픈)', unlockCondLabel: '성과: 최고 3층 도달', name: '탑사 소원 이무기', shortName: '소원 이무기', role: '3층 성과 펫 · 공격력 +16% & 탑사 기운탄', buffSummary: '공격력 +16%', unlocked: false, lv: 1, summonTimeLeft: 0, reqStage: 1, summonCost: 130, upgradeCost: 220, atkInterval: 1.55, cd: 0.4, lunge: 0, dmgMult: 1.25, buffAtk: 0.16, buffHp: 0, buffGold: 0, offsetX: -30, offsetY: -36, agiteX: 180, agiteY: 122 },
+  { id: 'pet_ach_golem', icon: '🧧', unlockType: 'achieve', reqDesc: '홍삼 원기 Lv.1 이상 달성', unlockCondLabel: '성과: 홍삼 원기 Lv.1', name: '천년 홍삼 미니골렘', shortName: '홍삼 미니골렘', role: '홍삼 성과 펫 · 최대체력 +22% & 홍삼 펀치', buffSummary: '최대체력 +22%', unlocked: false, lv: 1, summonTimeLeft: 0, reqStage: 1, summonCost: 200, upgradeCost: 340, atkInterval: 1.65, cd: 0.5, lunge: 0, dmgMult: 1.35, buffAtk: 0, buffHp: 0.22, buffGold: 0, offsetX: -46, offsetY: 6, agiteX: 310, agiteY: 145 },
+  { id: 'pet_ach_thief', icon: '🦝', unlockType: 'achieve', reqDesc: '상위 무기 1종 이상 해금', unlockCondLabel: '성과: 상위 무기 해금', name: '당근 도둑 수습생', shortName: '도둑 수습생', role: '무기 성과 펫 · 골드획득 +22% & 황금 주머니', buffSummary: '골드 +22%', unlocked: false, lv: 1, summonTimeLeft: 0, reqStage: 1, summonCost: 180, upgradeCost: 300, atkInterval: 1.5, cd: 0.4, lunge: 0, dmgMult: 1.3, buffAtk: 0, buffHp: 0, buffGold: 0.22, offsetX: -24, offsetY: 16, agiteX: 230, agiteY: 172 },
+  { id: 'pet_ach_bbq', icon: '🐗', unlockType: 'achieve', reqDesc: '흑돼지 바비큐 1회 이상 시식', unlockCondLabel: '성과: 흑돼지 BBQ 시식', name: '불판 위 산돼지 꼬마', shortName: '산돼지 꼬마', role: 'BBQ 성과 펫 · 공격력 +20% & 불판 스파크', buffSummary: '공격력 +20%', unlocked: false, lv: 1, summonTimeLeft: 0, reqStage: 1, summonCost: 170, upgradeCost: 290, atkInterval: 1.55, cd: 0.4, lunge: 0, dmgMult: 1.3, buffAtk: 0.20, buffHp: 0, buffGold: 0, offsetX: -40, offsetY: 12, agiteX: 275, agiteY: 175 },
+  { id: 'pet_ach_home2', icon: '🏕️', unlockType: 'achieve', reqDesc: '아지트 Lv.2(글램핑장) 이상 이사', unlockCondLabel: '성과: 아지트 Lv.2 이사', name: '글램핑 캠핑견 멍뭉이', shortName: '캠핑견 멍뭉이', role: '이사 성과 펫 · 최대체력 +25% & 캠프 수호', buffSummary: '최대체력 +25%', unlocked: false, lv: 1, summonTimeLeft: 0, reqStage: 1, summonCost: 250, upgradeCost: 420, atkInterval: 1.5, cd: 0.4, lunge: 0, dmgMult: 1.35, buffAtk: 0, buffHp: 0.25, buffGold: 0, offsetX: -18, offsetY: 14, agiteX: 150, agiteY: 168 },
+  { id: 'pet_ach_stage8', icon: '🏞️', unlockType: 'achieve', reqDesc: '최고 8층 도달', unlockCondLabel: '성과: 최고 8층 도달', name: '운일암 구름수달', shortName: '운일암 수달', role: '8층 성과 펫 · 골드획득 +26% & 계곡 물살', buffSummary: '골드 +26%', unlocked: false, lv: 1, summonTimeLeft: 0, reqStage: 1, summonCost: 280, upgradeCost: 460, atkInterval: 1.45, cd: 0.4, lunge: 0, dmgMult: 1.4, buffAtk: 0, buffHp: 0, buffGold: 0.26, offsetX: -34, offsetY: 8, agiteX: 245, agiteY: 162 },
+  { id: 'pet_ach_stage12', icon: '🏯', unlockType: 'achieve', reqDesc: '최고 12층 도달', unlockCondLabel: '성과: 최고 12층 도달', name: '한옥 마당 청사초롱새', shortName: '청사초롱새', role: '12층 성과 펫 · 공격력 +28% & 홍청 등불탄', buffSummary: '공격력 +28%', unlocked: false, lv: 1, summonTimeLeft: 0, reqStage: 1, summonCost: 360, upgradeCost: 580, atkInterval: 1.4, cd: 0.3, lunge: 0, dmgMult: 1.45, buffAtk: 0.28, buffHp: 0, buffGold: 0, offsetX: -12, offsetY: -42, agiteX: 295, agiteY: 122 },
+  { id: 'pet_ach_costume2', icon: '👕', unlockType: 'achieve', reqDesc: '코스튬 2종 이상 보유', unlockCondLabel: '성과: 코스튬 2종 보유', name: '스웨그 패셔니스타 앵무', shortName: '스웨그 앵무', role: '옷장 성과 펫 · 공격력 +24% & 비트 쪼기', buffSummary: '공격력 +24%', unlocked: false, lv: 1, summonTimeLeft: 0, reqStage: 1, summonCost: 320, upgradeCost: 520, atkInterval: 1.4, cd: 0.3, lunge: 0, dmgMult: 1.4, buffAtk: 0.24, buffHp: 0, buffGold: 0, offsetX: -28, offsetY: -34, agiteX: 190, agiteY: 126 },
+  { id: 'pet_ach_stage20', icon: '🌅', unlockType: 'achieve', reqDesc: '최고 20층 도달', unlockCondLabel: '성과: 최고 20층 도달', name: '용담호 황금 윤슬고양이', shortName: '윤슬 고양이', role: '20층 성과 펫 · 골드획득 +32% & 윤슬 펀치', buffSummary: '골드 +32%', unlocked: false, lv: 1, summonTimeLeft: 0, reqStage: 1, summonCost: 550, upgradeCost: 850, atkInterval: 1.35, cd: 0.3, lunge: 0, dmgMult: 1.6, buffAtk: 0, buffHp: 0, buffGold: 0.32, offsetX: -42, offsetY: 2, agiteX: 320, agiteY: 158 },
+  { id: 'pet_ach_home4', icon: '♨️', unlockType: 'achieve', reqDesc: '아지트 Lv.4(스파빌라) 이상 이사', unlockCondLabel: '성과: 아지트 Lv.4 이사', name: '홍삼 노천탕 카피바라', shortName: '노천 카피바라', role: '스파 성과 펫 · 최대체력 +35% & 온천 힐링', buffSummary: '최대체력 +35%', unlocked: false, lv: 1, summonTimeLeft: 0, reqStage: 1, summonCost: 700, upgradeCost: 1100, atkInterval: 1.6, cd: 0.4, lunge: 0, dmgMult: 1.55, buffAtk: 0, buffHp: 0.35, buffGold: 0, offsetX: -24, offsetY: 14, agiteX: 210, agiteY: 170 },
+  { id: 'pet_ach_codex4', icon: '📖', unlockType: 'achieve', reqDesc: '진안 명물도감 4종 이상 수집', unlockCondLabel: '성과: 도감 4종 수집', name: '진안 특산 박사 올빼미', shortName: '특산 박사새', role: '도감 성과 펫 · 공격력 +32% & 지혜 번개', buffSummary: '공격력 +32%', unlocked: false, lv: 1, summonTimeLeft: 0, reqStage: 1, summonCost: 650, upgradeCost: 980, atkInterval: 1.35, cd: 0.3, lunge: 0, dmgMult: 1.7, buffAtk: 0.32, buffHp: 0, buffGold: 0, offsetX: -10, offsetY: -44, agiteX: 265, agiteY: 118 },
+  { id: 'pet_ach_home5', icon: '🏙️', unlockType: 'achieve', reqDesc: '아지트 Lv.5(펜트하우스) 이사', unlockCondLabel: '성과: 펜트하우스 이사', name: '용담호 골든 백호', shortName: '골든 백호', role: '펜트하우스 펫 · 공격력 +40% & 골드 +30%', buffSummary: '공+40%·골드+30%', unlocked: false, lv: 1, summonTimeLeft: 0, reqStage: 1, summonCost: 1200, upgradeCost: 1800, atkInterval: 1.25, cd: 0.25, lunge: 0, dmgMult: 2.0, buffAtk: 0.40, buffHp: 0, buffGold: 0.30, offsetX: -36, offsetY: -10, agiteX: 160, agiteY: 154 },
+  { id: 'pet_ach_master', icon: '👑', unlockType: 'achieve', reqDesc: '최고 51층 도달 (수호자 브루 해금)', unlockCondLabel: '성과: 51층 돌파', name: '진안 마스터 황금용마', shortName: '진안 황금용마', role: '최상위 성과 펫 · 공격력 +45% · 체력 +35% · 골드 +35%', buffSummary: '전능력 초강화', unlocked: false, lv: 1, summonTimeLeft: 0, reqStage: 1, summonCost: 1800, upgradeCost: 2600, atkInterval: 1.2, cd: 0.2, lunge: 0, dmgMult: 2.4, buffAtk: 0.45, buffHp: 0.35, buffGold: 0.35, offsetX: -20, offsetY: -28, agiteX: 235, agiteY: 118 }
 ];
+
+function isPetConditionMet(comp) {
+  if (!comp) return false;
+  if (comp.unlockType === 'base') return true;
+  if (comp.unlockType === 'stage') return Math.max(stage, maxStage) >= (comp.reqStage || 51);
+  if (comp.unlockType === 'login') return loginDays >= (comp.reqDays || 1);
+  if (comp.unlockType === 'achieve') {
+    if (comp.id === 'pet_ach_toad') return Math.max(stage, maxStage) >= 3;
+    if (comp.id === 'pet_ach_golem') return ginsengPowerLv >= 1;
+    if (comp.id === 'pet_ach_thief') return ['carrotMic', 'horseshoeBoomerang', 'ginsengNunchaku', 'yongdamSpeaker', 'maisanSword'].some(id => WEAPONS[id].unlocked);
+    if (comp.id === 'pet_ach_bbq') return bbqPartyCount >= 1 || bbqBuffTimeLeft > 0;
+    if (comp.id === 'pet_ach_home2') return unlockedHomeTier >= 1;
+    if (comp.id === 'pet_ach_stage8') return Math.max(stage, maxStage) >= 8;
+    if (comp.id === 'pet_ach_stage12') return Math.max(stage, maxStage) >= 12;
+    if (comp.id === 'pet_ach_costume2') return COSTUME_ORDER.filter(id => COSTUMES[id].owned).length >= 2;
+    if (comp.id === 'pet_ach_stage20') return Math.max(stage, maxStage) >= 20;
+    if (comp.id === 'pet_ach_home4') return unlockedHomeTier >= 3;
+    if (comp.id === 'pet_ach_codex4') return claimedCodexIds.length >= 4;
+    if (comp.id === 'pet_ach_home5') return unlockedHomeTier >= 4;
+    if (comp.id === 'pet_ach_master') return Math.max(stage, maxStage) >= 51;
+  }
+  return false;
+}
+
 
 // Hero (Hipmangi) Stats
 const hero = {
@@ -1060,12 +1157,26 @@ function formatSummonTime(sec) {
 function getCompanionBuffBonus(id) {
   const c = companions.find(item => item.id === id);
   if (!c || c.summonTimeLeft <= 0) return 0;
-  // Base buff applies immediately upon summon + bonus per upgrade level!
   if (id === 'hyobi') return 0.25 + (c.lv - 1) * 0.10;
   if (id === 'bangul') return 0.30 + (c.lv - 1) * 0.12;
   if (id === 'tabi') return 0.30 + (c.lv - 1) * 0.15;
   if (id === 'buru') return 0.60 + (c.lv - 1) * 0.25;
-  return 0;
+  return (c.buffAtk || 0) + (c.lv - 1) * 0.05;
+}
+
+function getAllActivePetsBuffTotals() {
+  let atkBonusSum = 0;
+  let hpBonusSum = 0;
+  let goldBonusSum = 0;
+  companions.forEach(c => {
+    if (!c || c.summonTimeLeft <= 0) return;
+    if (c.id === 'hyobi' || c.id === 'buru' || c.id === 'bangul' || c.id === 'tabi') return;
+    const lvScale = 1 + (c.lv - 1) * 0.15;
+    atkBonusSum += (c.buffAtk || 0) * lvScale;
+    hpBonusSum += (c.buffHp || 0) * lvScale;
+    goldBonusSum += (c.buffGold || 0) * lvScale;
+  });
+  return { atkBonusSum, hpBonusSum, goldBonusSum };
 }
 
 function getCostumeAtkMultiplier() {
@@ -1204,6 +1315,7 @@ function getEffectiveAtk() {
   const codexAtkMult = 1 + getCodexBuffTotals().atkPct;
   const bbqAtkMult = bbqBuffTimeLeft > 0 ? 1.50 : 1.0;
   const feverAtkMult = isFeverTime ? 1.30 : 1.0;
+  const petAtkMult = 1 + getAllActivePetsBuffTotals().atkBonusSum;
   return Math.round(
     hero.atk *
       artifactMult *
@@ -1213,6 +1325,7 @@ function getEffectiveAtk() {
       homeAtkMult *
       codexAtkMult *
       getCostumeAtkMultiplier() *
+      petAtkMult *
       getSynergyAtkMultiplier() *
       getWeaponAtkMultiplier() *
       bbqAtkMult *
@@ -1226,7 +1339,8 @@ function getEffectiveMaxHp() {
   const ginsengMult = 1 + ginsengPowerLv * 0.15;
   const homeHpMult = 1 + getActiveHomeStats().hpBonus;
   const codexHpMult = 1 + getCodexBuffTotals().hpPct;
-  return Math.round(hero.maxHp * artifactMult * bangulMult * ginsengMult * homeHpMult * codexHpMult * getCostumeHpMultiplier() * getSynergyHpMultiplier());
+  const petHpMult = 1 + getAllActivePetsBuffTotals().hpBonusSum;
+  return Math.round(hero.maxHp * artifactMult * bangulMult * ginsengMult * homeHpMult * codexHpMult * getCostumeHpMultiplier() * getSynergyHpMultiplier() * petHpMult);
 }
 
 function getGoldMultiplier() {
@@ -1236,7 +1350,8 @@ function getGoldMultiplier() {
   const codexGoldMult = 1 + getCodexBuffTotals().goldPct;
   const bbqGoldMult = bbqBuffTimeLeft > 0 ? 1.50 : 1.0;
   const feverGoldMult = isFeverTime ? 2.0 : 1.0;
-  return artifactMult * tabiMult * homeGoldMult * codexGoldMult * getCostumeGoldMultiplier() * getSynergyGoldMultiplier() * bbqGoldMult * feverGoldMult;
+  const petGoldMult = 1 + getAllActivePetsBuffTotals().goldBonusSum;
+  return artifactMult * tabiMult * homeGoldMult * codexGoldMult * getCostumeGoldMultiplier() * getSynergyGoldMultiplier() * bbqGoldMult * feverGoldMult * petGoldMult;
 }
 
 function getQuestSpeedMultiplier() {

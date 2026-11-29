@@ -2022,6 +2022,7 @@ function bootGame() {
   if (isGameBooted) return;
   isGameBooted = true;
   loadGameData();
+  recordDailyLoginAttendance(false);
   // First time watching -> start at Cut 1 (0) of the 4-cut comic; returning -> show Main Title Poster (4)!
   introStep = introComicSeen ? 4 : 0;
   introActive = true;

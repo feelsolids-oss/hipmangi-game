@@ -1399,6 +1399,15 @@ function drawCompanion(ctx, id, x, y, t, scale = 1) {
     ctx.fill();
 
     ctx.restore();
+  } else {
+    const petObj = companions.find(c => c.id === id);
+    ctx.fillStyle = 'rgba(250, 204, 21, 0.24)';
+    ctx.beginPath();
+    ctx.ellipse(0, 10, 13, 4.2, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.font = '20px sans-serif';
+    ctx.textAlign = 'center';
+    ctx.fillText(petObj ? petObj.icon : '🐾', 0, 3 + floatY);
   }
 
   ctx.restore();
@@ -3459,9 +3468,8 @@ function switchAgiteTab(tab) {
 function summonCompanion(cId) {
   const comp = companions.find(c => c.id === cId);
   if (!comp) return;
-  const highestReached = Math.max(stage, maxStage);
-  if (highestReached < comp.reqStage) {
-    showToast('🔒 50층을 돌파(51층 도달)해야 진안군의 수호자 브루를 소환할 수 있습니다!');
+  if (!isPetConditionMet(comp)) {
+    showToast(`🔒 해금 조건 미달성: [${comp.unlockCondLabel}]을 먼저 달성해 주세요!`);
     playTone(180, 0.16, 'sawtooth', 0.06);
     return;
   }
@@ -3933,18 +3941,19 @@ function renderAgiteTab(rebuild = false) {
       </div>
     `;
   } else if (currentAgiteTab === 'companion') {
-    const highestReached = Math.max(stage, maxStage);
     const activeCount = companions.filter(c => c.summonTimeLeft > 0).length;
+    const unlockedPetCount = companions.filter(c => c.unlocked).length;
     box.innerHTML = `
       <div class="flex items-center justify-between px-1 mb-0.5">
-        <span class="text-[11px] font-bold text-slate-300">🧚 소환 시 <strong class="text-amber-300">기본 버프 즉시 적용 + 30분간 직접 공격!</strong></span>
-        <span class="text-[11px] font-black text-emerald-300">출전중: ${activeCount} / 4</span>
+        <span class="text-[11px] font-bold text-slate-300">🐾 진안 펫 <strong class="text-amber-300">${companions.length}종</strong> · 📅출석 ${loginDays}일차 · 해금 ${unlockedPetCount}/${companions.length}</span>
+        <span class="text-[11px] font-black text-emerald-300">출전중: ${activeCount}</span>
       </div>
       ${companions.map(comp => {
-        const stageLocked = highestReached < comp.reqStage;
+        const condMet = isPetConditionMet(comp);
+        const stageLocked = !condMet;
         const isActive = comp.summonTimeLeft > 0;
         const fee = comp.unlocked ? Math.max(20, Math.round(comp.summonCost * 0.3)) : comp.summonCost;
-        const canSummon = !stageLocked && gold >= fee;
+        const canSummon = condMet && gold >= fee;
         const canUpgrade = comp.unlocked && gold >= comp.upgradeCost;
         const isBuru = comp.id === 'buru';
         const buffPct = Math.round((comp.id === 'hyobi'
@@ -3953,8 +3962,12 @@ function renderAgiteTab(rebuild = false) {
           ? 0.30 + (comp.lv - 1) * 0.12
           : comp.id === 'tabi'
           ? 0.30 + (comp.lv - 1) * 0.15
-          : 0.60 + (comp.lv - 1) * 0.25) * 100);
-        const buffTypeLabel = comp.id === 'bangul' ? '최대체력' : (comp.id === 'tabi' ? '골드획득' : (comp.id === 'buru' ? '총공격력' : '공격력'));
+          : comp.id === 'buru'
+          ? 0.60 + (comp.lv - 1) * 0.25
+          : ((comp.buffAtk || comp.buffHp || comp.buffGold || 0.12) * (1 + (comp.lv - 1) * 0.15))) * 100);
+        const buffTypeLabel = comp.id === 'bangul' || (comp.buffHp && !comp.buffAtk)
+          ? '최대체력'
+          : ((comp.id === 'tabi' || (comp.buffGold && !comp.buffAtk)) ? '골드획득' : (comp.id === 'buru' ? '총공격력' : '공격력'));
 
         return `
           <div class="flex items-center gap-2.5 p-2.5 rounded-xl border ${
@@ -3969,12 +3982,13 @@ function renderAgiteTab(rebuild = false) {
               <div class="flex items-center gap-1 flex-wrap">
                 <span class="text-xs font-black ${isBuru ? 'text-sky-300' : 'text-white'} truncate">${comp.name}</span>
                 <span class="text-[10px] font-black text-amber-300">Lv.${comp.lv}</span>
+                <span class="text-[9px] font-bold px-1.5 py-0.5 rounded bg-slate-900 text-cyan-200 border border-slate-700">${comp.unlockCondLabel || '진안 펫'}</span>
                 <span data-comp-timer="${comp.id}" class="${
                   isActive
                     ? 'text-[10px] font-extrabold px-1.5 py-0.5 rounded bg-emerald-500/20 text-emerald-300 border border-emerald-400/40 whitespace-nowrap'
                     : 'text-[10px] font-extrabold px-1.5 py-0.5 rounded bg-slate-800 text-amber-300 whitespace-nowrap'
                 }">
-                  ${isActive ? `⏱️ ${formatSummonTime(comp.summonTimeLeft)} 공격·버프중` : (stageLocked ? '🔒 50층 돌파' : (comp.unlocked ? '소환 대기중' : '미소환'))}
+                  ${isActive ? `⏱️ ${formatSummonTime(comp.summonTimeLeft)} 공격·버프중` : (stageLocked ? '🔒 조건미달' : (comp.unlocked ? '소환 대기중' : '해금가능'))}
                 </span>
               </div>
               <div class="text-[10px] text-amber-200 font-bold mt-0.5">
@@ -3988,7 +4002,7 @@ function renderAgiteTab(rebuild = false) {
               } px-2.5 py-1.5 rounded-lg font-black text-[11px] min-w-[92px] whitespace-nowrap">
                 ${
                   stageLocked
-                    ? `🔒 ${highestReached}/51층`
+                    ? `🔒 조건미달`
                     : (isActive ? `⏳ 30분리필 💰${fee.toLocaleString()}` : `📣 30분소환 💰${fee.toLocaleString()}`)
                 }
               </button>
