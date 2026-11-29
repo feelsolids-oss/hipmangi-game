@@ -574,13 +574,13 @@ const COSTUMES = {
     cost: 0,
     bonusDesc: '기본 복장 · 자유로운 옥탑방 힙합 스피릿',
     quote: '"역시 청재킷에 빨간 스냅백이 내 시그니처지! Yo!"',
-    capMain: '#c2463f',
-    capDark: '#9e332d',
-    jacketMain: '#4f6e8c',
-    jacketSub: '#3b5570',
-    sleeveColor: '#587898',
-    shirtColor: '#ece7d8',
-    shoeColor: '#f2eee3'
+    capMain: '#c8433b',
+    capDark: '#8f2923',
+    jacketMain: '#2f4d6e',
+    jacketSub: '#1f364f',
+    sleeveColor: '#36587d',
+    shirtColor: '#f4f2ec',
+    shoeColor: '#f5f6f8'
   },
   goldHipHop: {
     id: 'goldHipHop',
@@ -848,10 +848,10 @@ const companions = [
     cd: 0.3,
     lunge: 0,
     dmgMult: 2.6,
-    offsetX: 6,
-    offsetY: -54,
-    agiteX: 185,
-    agiteY: 122
+    offsetX: 4,
+    offsetY: -110,
+    agiteX: 170,
+    agiteY: 68
   }
 ];
 

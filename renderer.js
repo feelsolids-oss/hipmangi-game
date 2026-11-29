@@ -1048,13 +1048,13 @@ function drawAgiteBasecamp(ctx, t) {
   // Center: Hipmangi Grooving (with Jump Bounce on Tap!) + Active Summoned Companions Hanging Out!
   const jumpOffset = Math.sin(agiteJump * Math.PI) * 18;
   companions.forEach(comp => {
-    if (comp.summonTimeLeft > 0 && comp.agiteY < 160) {
+    if (comp.summonTimeLeft > 0 && comp.agiteY < 160 && comp.id !== 'buru') {
       drawCompanion(ctx, comp.id, comp.agiteX, comp.agiteY, t, 1.15);
     }
   });
   drawHipmangi(ctx, 225, 160 - jumpOffset, t, 1.55, true);
   companions.forEach(comp => {
-    if (comp.summonTimeLeft > 0 && comp.agiteY >= 160) {
+    if (comp.summonTimeLeft > 0 && (comp.agiteY >= 160 || comp.id === 'buru')) {
       drawCompanion(ctx, comp.id, comp.agiteX, comp.agiteY, t, 1.15);
     }
   });
@@ -1372,363 +1372,743 @@ function drawHipmangi(ctx, x, y, t, scale = 1, isLobby = false, overrideCostumeI
   const costumeId = overrideCostumeId || equippedCostume || 'default';
   const style = COSTUMES[costumeId] || COSTUMES.default;
 
+  // Local 3D PBR-style color shading helper for smooth volumetric gradients
+  const shadeHex = (hex, amt) => {
+    if (!hex || typeof hex !== 'string' || !hex.startsWith('#') || hex.length !== 7) return hex || '#444444';
+    const num = parseInt(hex.slice(1), 16);
+    const r = Math.min(255, Math.max(0, (num >> 16) + amt));
+    const g = Math.min(255, Math.max(0, ((num >> 8) & 0x00ff) + amt));
+    const b = Math.min(255, Math.max(0, (num & 0x0000ff) + amt));
+    return `rgb(${r}, ${g}, ${b})`;
+  };
+
+  // Natural periodic eye blink (~every 3.6s, unless previewing static t=0.3)
+  const blinkWave = Math.sin(t * 1.75 + 0.9);
+  const isBlinking = t > 0.5 && blinkWave > 0.965;
+
+  // Signature Flame/Feather Tee Emblem from Hipmangi 3D Turnaround Sheet
+  const drawFlameEmblem = (cx, cy, s = 1) => {
+    ctx.save();
+    ctx.translate(cx, cy);
+    ctx.scale(s, s);
+    ctx.fillStyle = costumeId === 'goldHipHop' ? '#b45309' : '#2d3330';
+    ctx.beginPath();
+    ctx.moveTo(0, -8.5);
+    ctx.lineTo(2.4, -5.2);
+    ctx.lineTo(1.1, -4.8);
+    ctx.lineTo(4.2, -1.6);
+    ctx.lineTo(2.0, -1.4);
+    ctx.lineTo(4.6, 2.5);
+    ctx.lineTo(1.6, 2.1);
+    ctx.lineTo(2.6, 6.4);
+    ctx.lineTo(-0.2, 3.8);
+    ctx.lineTo(-1.8, 7.2);
+    ctx.lineTo(-1.7, 2.6);
+    ctx.lineTo(-4.0, 0.8);
+    ctx.lineTo(-2.1, -0.6);
+    ctx.lineTo(-3.6, -4.2);
+    ctx.lineTo(-1.2, -4.4);
+    ctx.closePath();
+    ctx.fill();
+    ctx.restore();
+  };
+
+  // Metallic 3D Silver/Gold Snap Button Helper
+  const drawSnapButton = (bx, by, r = 1.15, isGold = false) => {
+    ctx.fillStyle = isGold ? '#fef08a' : '#f8fafc';
+    ctx.beginPath();
+    ctx.arc(bx, by, r, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.strokeStyle = isGold ? '#a16207' : '#475569';
+    ctx.lineWidth = 0.55;
+    ctx.stroke();
+  };
+
   ctx.save();
   ctx.translate(x, y);
   ctx.scale(scale, scale);
 
-  const outline = '#1b201e';
+  const softOutline = 'rgba(18, 23, 21, 0.82)';
   ctx.lineJoin = 'round';
   ctx.lineCap = 'round';
 
   if (isLobby) {
-    // ==================== LOBBY POSE (Character Sheet Center Cheerful Vibe + Costume Wardrobe) ====================
-    const groove = Math.sin(t * 5.5) * 2.2;
-    const headTilt = Math.sin(t * 5.5) * 0.06;
+    // ==================== 3D MODELED LOBBY / FRONT-3/4 TURNAROUND POSE ====================
+    const groove = Math.sin(t * 5.5) * 2.0;
+    const earBounce = Math.sin(t * 5.5 - 0.6) * 0.065;
+    const headTilt = Math.sin(t * 5.5) * 0.045;
 
-    // Ground Shadow (Golden glow if wearing special costume!)
-    ctx.fillStyle = costumeId === 'default' ? 'rgba(0, 0, 0, 0.35)' : 'rgba(250, 204, 21, 0.25)';
+    // 1. Soft 3D Contact & Ambient Occlusion Ground Shadow
+    const shdGrad = ctx.createRadialGradient(0, 19.5, 2, 0, 19.5, 24);
+    if (costumeId === 'default') {
+      shdGrad.addColorStop(0, 'rgba(10, 15, 25, 0.52)');
+      shdGrad.addColorStop(0.65, 'rgba(10, 15, 25, 0.22)');
+      shdGrad.addColorStop(1, 'rgba(10, 15, 25, 0)');
+    } else {
+      shdGrad.addColorStop(0, 'rgba(250, 204, 21, 0.42)');
+      shdGrad.addColorStop(0.65, 'rgba(15, 23, 42, 0.25)');
+      shdGrad.addColorStop(1, 'rgba(15, 23, 42, 0)');
+    }
+    ctx.fillStyle = shdGrad;
     ctx.beginPath();
-    ctx.ellipse(0, 20, 22, 6, 0, 0, Math.PI * 2);
+    ctx.ellipse(0, 19.5, 24, 6.2, 0, 0, Math.PI * 2);
     ctx.fill();
 
-    // Swishing Donkey Tail (Left Back)
-    const tailWag = Math.sin(t * 7) * 4;
-    ctx.strokeStyle = '#3b433e';
+    // 2. 3D Sculpted Donkey Tail with Dark Brush Tuft (Left Back)
+    const tailWag = Math.sin(t * 6.8) * 3.6;
+    ctx.strokeStyle = '#3e4743';
     ctx.lineWidth = 3.2;
     ctx.beginPath();
-    ctx.moveTo(-11, 5 + groove);
-    ctx.quadraticCurveTo(-22, 9 + groove, -26, 4 + tailWag);
+    ctx.moveTo(-10, 5 + groove * 0.6);
+    ctx.quadraticCurveTo(-20, 10 + groove * 0.5, -24.5, 5.5 + tailWag);
     ctx.stroke();
-    ctx.fillStyle = '#242a27';
+    ctx.strokeStyle = '#5a6661';
+    ctx.lineWidth = 1.1;
     ctx.beginPath();
-    ctx.ellipse(-28, 3 + tailWag, 5, 3, -0.3, 0, Math.PI * 2);
+    ctx.moveTo(-10.5, 4.3 + groove * 0.6);
+    ctx.quadraticCurveTo(-19.5, 9 + groove * 0.5, -24, 5 + tailWag);
+    ctx.stroke();
+
+    // Layered 3D Dark Tail Tuft
+    const tuftGrad = ctx.createRadialGradient(-26.5, 4 + tailWag, 1, -27, 4.5 + tailWag, 6.5);
+    tuftGrad.addColorStop(0, '#333a37');
+    tuftGrad.addColorStop(1, '#141817');
+    ctx.fillStyle = tuftGrad;
+    ctx.beginPath();
+    ctx.moveTo(-23.5, 5.5 + tailWag);
+    ctx.quadraticCurveTo(-28, 1 + tailWag, -32.5, 3 + tailWag);
+    ctx.quadraticCurveTo(-29.5, 6.2 + tailWag, -31, 7.5 + tailWag);
+    ctx.quadraticCurveTo(-26, 8 + tailWag, -23.5, 5.5 + tailWag);
+    ctx.closePath();
     ctx.fill();
 
-    // Costume-Colored Sneakers (Left & Right)
-    const drawSneaker = (sx, sy, dir) => {
+    // 3. Chunky 3D Sneakers (Rounded Toe Box, Cushioned Midsole, Crisp White Laces)
+    const draw3DSneaker = (sx, sy, dir) => {
       ctx.save();
       ctx.translate(sx, sy);
-      ctx.fillStyle = style.shoeColor;
-      ctx.strokeStyle = outline;
-      ctx.lineWidth = 1.6;
+      // Outsole shadow base
+      ctx.fillStyle = '#94a3b8';
       ctx.beginPath();
-      ctx.roundRect(-7, -4, 15, 8, 3.5);
+      ctx.roundRect(-7.5, 1.2, 15.5, 3.6, 2);
+      ctx.fill();
+
+      // 3D Upper Sneaker Shell
+      const shoeGrad = ctx.createRadialGradient(dir * 1.5, -2.5, 1, 0, 0, 10);
+      shoeGrad.addColorStop(0, shadeHex(style.shoeColor, 18));
+      shoeGrad.addColorStop(0.65, style.shoeColor);
+      shoeGrad.addColorStop(1, shadeHex(style.shoeColor, -34));
+      ctx.fillStyle = shoeGrad;
+      ctx.strokeStyle = softOutline;
+      ctx.lineWidth = 1.2;
+      ctx.beginPath();
+      ctx.roundRect(-7.5, -4.2, 15.5, 8.2, 4.2);
       ctx.fill();
       ctx.stroke();
-      // Sole rim
-      ctx.fillStyle = '#d8d2c5';
-      ctx.fillRect(-6.5, 1.5, 14, 2.5);
-      // Laces
-      ctx.strokeStyle = '#475569';
-      ctx.lineWidth = 1.1;
+
+      // Cushioned White Midsole Rim
+      ctx.fillStyle = '#e2e8f0';
       ctx.beginPath();
-      ctx.moveTo(dir * 1, -3);
-      ctx.lineTo(dir * 3, -1);
-      ctx.moveTo(dir * 3, -3);
-      ctx.lineTo(dir * 5, -1);
+      ctx.roundRect(-7.2, 1.2, 14.9, 2.4, 1.4);
+      ctx.fill();
+
+      // Toe Cap Subtle Seam & 3 Crisp 3D Lace Bars
+      ctx.strokeStyle = 'rgba(100, 116, 139, 0.45)';
+      ctx.lineWidth = 0.9;
+      ctx.beginPath();
+      ctx.arc(dir * 2.5, -0.5, 4.2, -Math.PI * 0.45, Math.PI * 0.45);
       ctx.stroke();
+
+      ctx.strokeStyle = '#ffffff';
+      ctx.lineWidth = 1.25;
+      [-2.2, -0.6, 1.0].forEach(lx => {
+        ctx.beginPath();
+        ctx.moveTo(lx - 1.2, -3.1);
+        ctx.lineTo(lx + 1.2, -1.6);
+        ctx.stroke();
+      });
       ctx.restore();
     };
-    drawSneaker(-9, 16, -1);
-    drawSneaker(10, 16, 1);
+    draw3DSneaker(-9.2, 15.8, -1);
+    draw3DSneaker(9.6, 15.8, 1);
 
-    // Dark Charcoal Pants / Legs
-    ctx.fillStyle = '#363e3a';
-    ctx.strokeStyle = outline;
-    ctx.lineWidth = 1.6;
+    // 4. 3D Tapered Charcoal Pants
+    const draw3DPantLeg = (px, py) => {
+      const pGrad = ctx.createLinearGradient(px, py, px + 11, py);
+      pGrad.addColorStop(0, '#3b423f');
+      pGrad.addColorStop(0.45, '#262b29');
+      pGrad.addColorStop(1, '#161a18');
+      ctx.fillStyle = pGrad;
+      ctx.strokeStyle = softOutline;
+      ctx.lineWidth = 1.2;
+      ctx.beginPath();
+      ctx.roundRect(px, py, 11.2, 11.5, 3.5);
+      ctx.fill();
+      ctx.stroke();
+    };
+    draw3DPantLeg(-14.2, 3.8 + groove * 0.5);
+    draw3DPantLeg(3.4, 3.8 + groove * 0.5);
+
+    // Center Pelvis Seam
+    ctx.fillStyle = '#1f2422';
     ctx.beginPath();
-    ctx.roundRect(-14, 4 + groove * 0.5, 11, 11, 3);
-    ctx.roundRect(4, 4 + groove * 0.5, 11, 11, 3);
+    ctx.roundRect(-5, 2.5 + groove * 0.5, 10.5, 6.5, 2.5);
+    ctx.fill();
+
+    // 5. 3D Shaded Inner Graphic Tee
+    const teeGrad = ctx.createLinearGradient(-11, -16 + groove, 12, 6 + groove);
+    teeGrad.addColorStop(0, shadeHex(style.shirtColor, 12));
+    teeGrad.addColorStop(0.55, style.shirtColor);
+    teeGrad.addColorStop(1, shadeHex(style.shirtColor, -28));
+    ctx.fillStyle = teeGrad;
+    ctx.strokeStyle = softOutline;
+    ctx.lineWidth = 1.2;
+    ctx.beginPath();
+    ctx.roundRect(-12, -16 + groove, 24.5, 22.5, 4);
     ctx.fill();
     ctx.stroke();
 
-    // Inner Graphic T-Shirt / Robe Inner
-    ctx.fillStyle = style.shirtColor;
+    // Crewneck Collar Ribbing Shadow
+    ctx.strokeStyle = 'rgba(15, 23, 42, 0.22)';
+    ctx.lineWidth = 1.4;
     ctx.beginPath();
-    ctx.roundRect(-12, -16 + groove, 25, 23, 4);
-    ctx.fill();
+    ctx.arc(0.5, -15 + groove, 5.8, 0.15, Math.PI - 0.15);
     ctx.stroke();
 
-    // T-Shirt Emblem or Costume Front Detail
     if (costumeId === 'baristaKing') {
-      // Brown Cafe Apron Front Bib & Coffee Bean Logo
-      ctx.fillStyle = '#78350f';
-      ctx.fillRect(-9, -11 + groove, 19, 17);
+      const aprGrad = ctx.createLinearGradient(-9, -11 + groove, 9, 6 + groove);
+      aprGrad.addColorStop(0, '#92400e');
+      aprGrad.addColorStop(1, '#451a03');
+      ctx.fillStyle = aprGrad;
+      ctx.beginPath();
+      ctx.roundRect(-9, -11 + groove, 18.5, 17, 2.5);
+      ctx.fill();
       ctx.fillStyle = '#fde68a';
       ctx.beginPath();
-      ctx.ellipse(0.5, -3 + groove, 4, 2.8, 0.2, 0, Math.PI * 2);
+      ctx.ellipse(0.5, -2.5 + groove, 4, 2.8, 0.2, 0, Math.PI * 2);
       ctx.fill();
     } else {
-      ctx.fillStyle = '#38403c';
-      ctx.beginPath();
-      ctx.moveTo(1, -11 + groove);
-      ctx.lineTo(5, -6 + groove);
-      ctx.lineTo(2, -4 + groove);
-      ctx.lineTo(5, 1 + groove);
-      ctx.lineTo(0, 4 + groove);
-      ctx.lineTo(-2, -2 + groove);
-      ctx.lineTo(-4, -7 + groove);
-      ctx.closePath();
-      ctx.fill();
+      drawFlameEmblem(0.6, -4.2 + groove, 0.92);
     }
 
-    // Left Arm on Hip (Viewer's Right) + Equipped Forge Weapon in Hand!
-    ctx.fillStyle = style.sleeveColor;
+    // 6. Left Arm (Viewer's Right) with 3D Cylindrical Denim Sleeve, Cuff & Dark Hoof Hand
+    const rArmGrad = ctx.createLinearGradient(10, -14 + groove, 22, 2 + groove);
+    rArmGrad.addColorStop(0, shadeHex(style.sleeveColor, 20));
+    rArmGrad.addColorStop(0.6, style.sleeveColor);
+    rArmGrad.addColorStop(1, shadeHex(style.sleeveColor, -35));
+    ctx.fillStyle = rArmGrad;
+    ctx.strokeStyle = softOutline;
+    ctx.lineWidth = 1.25;
     ctx.beginPath();
-    ctx.moveTo(12, -14 + groove);
-    ctx.quadraticCurveTo(24, -7 + groove, 17, 2 + groove);
-    ctx.lineTo(12, 0 + groove);
-    ctx.quadraticCurveTo(17, -6 + groove, 11, -10 + groove);
+    ctx.moveTo(12, -14.5 + groove);
+    ctx.quadraticCurveTo(24.5, -7.5 + groove, 17.5, 2.5 + groove);
+    ctx.lineTo(12, 0.5 + groove);
+    ctx.quadraticCurveTo(17.5, -6 + groove, 11, -10 + groove);
     ctx.closePath();
     ctx.fill();
     ctx.stroke();
-    ctx.fillStyle = '#2b312e';
+
+    // 3D Dark Hoof Hand
+    const hoofGradR = ctx.createRadialGradient(14.5, 1.5 + groove, 0.5, 15, 2.2 + groove, 4.2);
+    hoofGradR.addColorStop(0, '#454d4a');
+    hoofGradR.addColorStop(1, '#181c1b');
+    ctx.fillStyle = hoofGradR;
     ctx.beginPath();
-    ctx.arc(15, 2 + groove, 3.5, 0, Math.PI * 2);
+    ctx.arc(15.2, 2.2 + groove, 3.6, 0, Math.PI * 2);
     ctx.fill();
+
     if (!overrideCostumeId) {
-      drawWeaponModel(ctx, equippedWeapon, 21, -2 + groove, 0.68, -0.45);
+      drawWeaponModel(ctx, equippedWeapon, 21.5, -2 + groove, 0.68, -0.45);
     }
 
-    // Outer Jacket / Padding / Hanbok Panels (Left & Right)
-    const jWidth = costumeId === 'ginsengPadding' ? 12.5 : 11;
-    const jHeight = costumeId === 'maisanDosa' ? 26 : 22;
-    ctx.fillStyle = style.jacketMain;
-    ctx.beginPath();
-    ctx.roundRect(-16, -16 + groove, jWidth, jHeight, 3);
-    ctx.fill();
-    ctx.stroke();
-    ctx.beginPath();
-    ctx.roundRect(7, -16 + groove, jWidth - 1, jHeight, 3);
-    ctx.fill();
-    ctx.stroke();
+    // 7. 3D Tailored Denim Jacket / Costume Coat Panels (Left & Right)
+    const jWidth = costumeId === 'ginsengPadding' ? 12.2 : 10.6;
+    const jHeight = costumeId === 'maisanDosa' ? 25.5 : 22;
 
-    // Costume-Specific Jacket Details!
-    if (costumeId === 'goldHipHop') {
-      // 24K Bling Gold Chain Necklace + Carrot Medallion
-      ctx.strokeStyle = '#facc15';
-      ctx.lineWidth = 2.4;
+    const drawJacketPanel = (jx, isLeft) => {
+      const jGrad = ctx.createLinearGradient(jx, -16 + groove, jx + jWidth, 6 + groove);
+      jGrad.addColorStop(0, shadeHex(style.jacketMain, isLeft ? 26 : 14));
+      jGrad.addColorStop(0.55, style.jacketMain);
+      jGrad.addColorStop(1, shadeHex(style.jacketMain, -36));
+      ctx.fillStyle = jGrad;
+      ctx.strokeStyle = softOutline;
+      ctx.lineWidth = 1.25;
       ctx.beginPath();
-      ctx.arc(0.5, -13 + groove, 7.5, 0.15, Math.PI - 0.15);
-      ctx.stroke();
-      ctx.fillStyle = '#fde047';
-      ctx.beginPath();
-      ctx.arc(0.5, -4 + groove, 3.5, 0, Math.PI * 2);
+      ctx.roundRect(jx, -16 + groove, jWidth, jHeight, 3.2);
       ctx.fill();
-    } else if (costumeId === 'ginsengPadding') {
-      // Cozy White Fur Hood Trim & Puffer Quilted Lines
-      ctx.strokeStyle = '#fef2f2';
-      ctx.lineWidth = 3.2;
+      ctx.stroke();
+
+      // 3D Folded Jacket Collar Lapel
+      ctx.fillStyle = shadeHex(style.jacketMain, 22);
       ctx.beginPath();
-      ctx.moveTo(-14, -15 + groove);
+      if (isLeft) {
+        ctx.moveTo(jx + jWidth, -16 + groove);
+        ctx.lineTo(jx + jWidth - 5.5, -16.8 + groove);
+        ctx.lineTo(jx + jWidth - 4.2, -9.5 + groove);
+        ctx.lineTo(jx + jWidth, -11 + groove);
+      } else {
+        ctx.moveTo(jx, -16 + groove);
+        ctx.lineTo(jx + 5.5, -16.8 + groove);
+        ctx.lineTo(jx + 4.2, -9.5 + groove);
+        ctx.lineTo(jx, -11 + groove);
+      }
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+    };
+
+    drawJacketPanel(-16.2, true);
+    drawJacketPanel(6.2, false);
+
+    // Costume-Specific 3D Surface Details
+    if (costumeId === 'goldHipHop') {
+      // 24K Bling Gold Chain + Medallion + Gold Snap Buttons
+      ctx.strokeStyle = '#facc15';
+      ctx.lineWidth = 2.5;
+      ctx.beginPath();
+      ctx.arc(0.4, -12.8 + groove, 7.2, 0.15, Math.PI - 0.15);
+      ctx.stroke();
+      const medalGrad = ctx.createRadialGradient(0, -4.5 + groove, 0.5, 0.4, -4 + groove, 3.8);
+      medalGrad.addColorStop(0, '#fef9c3');
+      medalGrad.addColorStop(1, '#ca8a04');
+      ctx.fillStyle = medalGrad;
+      ctx.beginPath();
+      ctx.arc(0.4, -4 + groove, 3.5, 0, Math.PI * 2);
+      ctx.fill();
+      [-11, -6, -1, 4].forEach(by => drawSnapButton(-7.2, by + groove, 1.0, true));
+    } else if (costumeId === 'ginsengPadding') {
+      // Quilted 3D Puffer Horizontal Baffles & Fluffy White Fur Hood Trim
+      ctx.strokeStyle = 'rgba(69, 10, 10, 0.55)';
+      ctx.lineWidth = 1.2;
+      [-9, -3, 3].forEach(qy => {
+        ctx.beginPath();
+        ctx.moveTo(-15.8, qy + groove);
+        ctx.lineTo(-4.5, qy + groove);
+        ctx.moveTo(6.5, qy + groove);
+        ctx.lineTo(17.8, qy + groove);
+        ctx.stroke();
+      });
+      ctx.strokeStyle = '#fff1f2';
+      ctx.lineWidth = 3.6;
+      ctx.beginPath();
+      ctx.moveTo(-14.5, -15.5 + groove);
       ctx.lineTo(-6, -13 + groove);
-      ctx.moveTo(15, -15 + groove);
+      ctx.moveTo(15.5, -15.5 + groove);
       ctx.lineTo(7, -13 + groove);
       ctx.stroke();
     } else if (costumeId === 'maisanDosa') {
-      // White Hanbok Collar (동정) & Crimson Goreum Ribbon
+      // Crisp White Silk Dongjeong Collar & Crimson Goreum Ribbon
       ctx.strokeStyle = '#f8fafc';
-      ctx.lineWidth = 2.4;
+      ctx.lineWidth = 2.6;
       ctx.beginPath();
-      ctx.moveTo(-6, -15 + groove);
-      ctx.lineTo(1, -8 + groove);
-      ctx.lineTo(7, -15 + groove);
+      ctx.moveTo(-6, -15.2 + groove);
+      ctx.lineTo(0.8, -8 + groove);
+      ctx.lineTo(7, -15.2 + groove);
       ctx.stroke();
       ctx.fillStyle = '#e11d48';
-      ctx.fillRect(-1, -8 + groove, 4, 10);
+      ctx.beginPath();
+      ctx.roundRect(-1, -8 + groove, 4.2, 10.5, 1.5);
+      ctx.fill();
     } else {
-      ctx.fillStyle = style.jacketSub;
-      ctx.fillRect(-14, -9 + groove, 6, 6);
-      ctx.fillRect(9, -9 + groove, 6, 6);
+      // Authentic 3D Denim Chest Flap Pockets, Amber Stitching & Silver Snap Buttons!
+      ctx.save();
+      ctx.strokeStyle = costumeId === 'default' ? 'rgba(217, 155, 82, 0.78)' : 'rgba(255, 255, 255, 0.28)';
+      ctx.lineWidth = 0.85;
+      ctx.setLineDash([1.6, 1.4]);
+      // Placket & Waistband Seam Stitching
+      ctx.beginPath();
+      ctx.moveTo(-7.2, -15 + groove);
+      ctx.lineTo(-7.2, 5 + groove);
+      ctx.moveTo(8.0, -15 + groove);
+      ctx.lineTo(8.0, 5 + groove);
+      ctx.moveTo(-15.5, 3.8 + groove);
+      ctx.lineTo(-6.2, 3.8 + groove);
+      ctx.moveTo(6.8, 3.8 + groove);
+      ctx.lineTo(16.2, 3.8 + groove);
+      ctx.stroke();
+      ctx.restore();
+
+      // Chest Flap Pockets (Left & Right)
+      [[-14.6, -9.2], [8.8, -9.2]].forEach(([px, py]) => {
+        ctx.fillStyle = shadeHex(style.jacketSub, -6);
+        ctx.strokeStyle = softOutline;
+        ctx.lineWidth = 0.9;
+        ctx.beginPath();
+        ctx.roundRect(px, py + groove, 6.2, 6.2, 1.2);
+        ctx.fill();
+        ctx.stroke();
+        // Pocket Flap
+        ctx.fillStyle = shadeHex(style.jacketMain, 16);
+        ctx.beginPath();
+        ctx.moveTo(px, py + groove);
+        ctx.lineTo(px + 6.2, py + groove);
+        ctx.lineTo(px + 6.2, py + 2.1 + groove);
+        ctx.lineTo(px + 3.1, py + 3.1 + groove);
+        ctx.lineTo(px, py + 2.1 + groove);
+        ctx.closePath();
+        ctx.fill();
+        ctx.stroke();
+        drawSnapButton(px + 3.1, py + 1.8 + groove, 0.85, false);
+      });
+
+      // Front Placket Silver Snap Buttons (matching 3D model's 4 silver buttons!)
+      [-11.5, -6.8, -2.1, 2.6].forEach(by => {
+        drawSnapButton(-6.8, by + groove, 0.95, false);
+      });
     }
 
-    // Right Arm Raised Listening to Music (Viewer's Left)
-    ctx.fillStyle = style.sleeveColor;
+    // 8. Right Arm Raised Grooving to Music (Viewer's Left)
+    const lArmGrad = ctx.createLinearGradient(-23, -26 + groove, -11, -10 + groove);
+    lArmGrad.addColorStop(0, shadeHex(style.sleeveColor, 26));
+    lArmGrad.addColorStop(0.55, style.sleeveColor);
+    lArmGrad.addColorStop(1, shadeHex(style.sleeveColor, -32));
+    ctx.fillStyle = lArmGrad;
+    ctx.strokeStyle = softOutline;
+    ctx.lineWidth = 1.25;
     ctx.beginPath();
-    ctx.moveTo(-15, -13 + groove);
-    ctx.quadraticCurveTo(-25, -18 + groove, -16, -27 + groove);
-    ctx.lineTo(-10, -24 + groove);
-    ctx.quadraticCurveTo(-17, -17 + groove, -11, -10 + groove);
+    ctx.moveTo(-15.2, -13 + groove);
+    ctx.quadraticCurveTo(-25.5, -18 + groove, -16.2, -27.2 + groove);
+    ctx.lineTo(-10.2, -24.2 + groove);
+    ctx.quadraticCurveTo(-17.2, -17 + groove, -11.2, -10 + groove);
     ctx.closePath();
     ctx.fill();
     ctx.stroke();
-    ctx.fillStyle = '#2b312e';
+
+    // Rolled Denim Cuff & Sculpted 3D Hoof
+    ctx.fillStyle = shadeHex(style.jacketMain, 22);
     ctx.beginPath();
-    ctx.ellipse(-13, -27 + groove, 4, 3.2, -0.3, 0, Math.PI * 2);
+    ctx.roundRect(-16.8, -26.8 + groove, 6.8, 2.8, 1.2);
+    ctx.fill();
+
+    const hoofGradL = ctx.createRadialGradient(-13.8, -28 + groove, 0.5, -13, -27.2 + groove, 4.5);
+    hoofGradL.addColorStop(0, '#49524e');
+    hoofGradL.addColorStop(1, '#171b1a');
+    ctx.fillStyle = hoofGradL;
+    ctx.beginPath();
+    ctx.ellipse(-13.2, -27.5 + groove, 4.0, 3.2, -0.3, 0, Math.PI * 2);
     ctx.fill();
     ctx.stroke();
 
-    // Head Group (Tilting to the beat)
+    // Soft Chin Ambient Occlusion Shadow on Neck/Tee
+    ctx.fillStyle = 'rgba(15, 23, 42, 0.28)';
+    ctx.beginPath();
+    ctx.ellipse(1, -15.5 + groove, 9.5, 3.2, 0, 0, Math.PI * 2);
+    ctx.fill();
+
+    // ==================== 9. 3D SCULPTED HEAD GROUP (Tilting to Beat) ====================
     ctx.save();
     ctx.translate(0, -29 + groove);
     ctx.rotate(headTilt);
 
-    // Backwards Snapback Visor (unless wearing Gat or Beret)
+    // Curved 3D Backwards Snapback Visor (sticking out behind left-back)
     if (costumeId !== 'maisanDosa' && costumeId !== 'baristaKing') {
-      ctx.fillStyle = style.capDark;
+      const visorGrad = ctx.createLinearGradient(-22, -6, -8, 1);
+      visorGrad.addColorStop(0, shadeHex(style.capMain, 8));
+      visorGrad.addColorStop(1, shadeHex(style.capDark, -22));
+      ctx.fillStyle = visorGrad;
+      ctx.strokeStyle = softOutline;
+      ctx.lineWidth = 1.2;
       ctx.beginPath();
-      ctx.ellipse(-14, -3, 9, 4.5, -0.55, 0, Math.PI * 2);
+      ctx.ellipse(-14.2, -2.8, 9.2, 4.4, -0.5, 0, Math.PI * 2);
       ctx.fill();
       ctx.stroke();
     }
 
-    // Long Donkey Ears (Left & Right)
-    const drawEar = (ex, ey, rot) => {
+    // 3D Sculpted Long Donkey Ears with Secondary Spring Physics!
+    const draw3DEar = (ex, ey, baseRot, sideSign) => {
       ctx.save();
       ctx.translate(ex, ey);
-      ctx.rotate(rot);
-      ctx.fillStyle = '#3d4641';
+      ctx.rotate(baseRot + sideSign * earBounce);
+
+      // Outer 3D Velvet-Gray Donkey Ear
+      const earOuter = ctx.createLinearGradient(-5, -22, 5, 0);
+      earOuter.addColorStop(0, '#687570');
+      earOuter.addColorStop(0.5, '#454f4b');
+      earOuter.addColorStop(1, '#262c2a');
+      ctx.fillStyle = earOuter;
+      ctx.strokeStyle = softOutline;
+      ctx.lineWidth = 1.25;
       ctx.beginPath();
-      ctx.ellipse(0, -11, 5.5, 13, 0, 0, Math.PI * 2);
+      ctx.moveTo(-3.8, 0);
+      ctx.quadraticCurveTo(-7.2, -12, 0, -24.5);
+      ctx.quadraticCurveTo(7.2, -12, 3.8, 0);
+      ctx.closePath();
       ctx.fill();
       ctx.stroke();
-      ctx.fillStyle = '#9e9782';
+
+      // Concave 3D Inner Pink-Beige Ear Canal
+      const earInner = ctx.createLinearGradient(0, -21, 0, -2);
+      earInner.addColorStop(0, '#9c8376');
+      earInner.addColorStop(0.55, '#c7b0a2');
+      earInner.addColorStop(1, '#dfd0c5');
+      ctx.fillStyle = earInner;
       ctx.beginPath();
-      ctx.ellipse(0, -10, 3, 9, 0, 0, Math.PI * 2);
+      ctx.moveTo(-2.1, -1.8);
+      ctx.quadraticCurveTo(-4.4, -11.5, 0, -20.5);
+      ctx.quadraticCurveTo(4.4, -11.5, 2.1, -1.8);
+      ctx.closePath();
       ctx.fill();
       ctx.restore();
     };
-    drawEar(-10, -10, -0.35);
-    drawEar(10, -11, 0.22);
+    draw3DEar(-10.2, -9.5, -0.32, -1);
+    draw3DEar(10.2, -10.2, 0.24, 1);
 
-    // Dark Donkey Head
-    ctx.fillStyle = '#3d4641';
+    // Volumetric 3D Donkey Head Sphere/Ovoid
+    const headGrad = ctx.createRadialGradient(-4.5, -5.5, 2, 0, 0.5, 17.5);
+    headGrad.addColorStop(0, '#697671');
+    headGrad.addColorStop(0.48, '#47514d');
+    headGrad.addColorStop(0.85, '#2f3734');
+    headGrad.addColorStop(1, '#1e2422');
+    ctx.fillStyle = headGrad;
+    ctx.strokeStyle = softOutline;
+    ctx.lineWidth = 1.3;
     ctx.beginPath();
-    ctx.ellipse(0, 0, 15, 13, 0, 0, Math.PI * 2);
+    ctx.ellipse(0, 0.2, 15.2, 13.4, 0, 0, Math.PI * 2);
     ctx.fill();
     ctx.stroke();
 
-    // Costume Headgear Variations!
+    // Signature Tapered White Forehead Blaze (from under cap strap down to muzzle!)
+    const blazeGrad = ctx.createLinearGradient(1.2, -6, 1.5, 3.5);
+    blazeGrad.addColorStop(0, '#ffffff');
+    blazeGrad.addColorStop(1, '#dcd7cb');
+    ctx.fillStyle = blazeGrad;
+    ctx.beginPath();
+    ctx.moveTo(0.2, -5.8);
+    ctx.lineTo(3.0, -5.8);
+    ctx.lineTo(3.8, 1.8);
+    ctx.lineTo(1.6, 3.5);
+    ctx.lineTo(-0.4, 1.8);
+    ctx.closePath();
+    ctx.fill();
+
+    // 3D Costume Headgear Variations
     if (costumeId === 'maisanDosa') {
-      // Traditional Joseon Scholar Gat (흑립 갓 + 옥색 갓끈)
       ctx.fillStyle = 'rgba(15, 23, 42, 0.92)';
+      ctx.strokeStyle = softOutline;
+      ctx.lineWidth = 1.3;
       ctx.beginPath();
       ctx.ellipse(0, -11, 24, 5, 0, 0, Math.PI * 2);
       ctx.fill();
       ctx.stroke();
+      const gatTopGrad = ctx.createLinearGradient(-8, -22, 8, -11);
+      gatTopGrad.addColorStop(0, '#334155');
+      gatTopGrad.addColorStop(1, '#090d16');
+      ctx.fillStyle = gatTopGrad;
       ctx.beginPath();
       ctx.roundRect(-8, -22, 16, 11, 3);
       ctx.fill();
       ctx.stroke();
-      // Jade bead string accent
       ctx.fillStyle = '#38bdf8';
       ctx.beginPath();
       ctx.arc(-11, -3, 2, 0, Math.PI * 2);
       ctx.arc(11, -3, 2, 0, Math.PI * 2);
       ctx.fill();
     } else {
-      // Cap / Beanie / Beret Crown
-      ctx.fillStyle = style.capMain;
+      // 3D Spherical Backwards Snapback Crown
+      const capGrad = ctx.createRadialGradient(-4, -13, 1.5, 0, -7, 15.5);
+      capGrad.addColorStop(0, shadeHex(style.capMain, 38));
+      capGrad.addColorStop(0.55, style.capMain);
+      capGrad.addColorStop(1, shadeHex(style.capDark, -22));
+      ctx.fillStyle = capGrad;
+      ctx.strokeStyle = softOutline;
+      ctx.lineWidth = 1.25;
       ctx.beginPath();
-      ctx.arc(0, -5, 13.5, Math.PI * 1.05, Math.PI * -0.05);
+      ctx.arc(0, -4.8, 13.8, Math.PI * 1.04, Math.PI * -0.04);
       ctx.closePath();
       ctx.fill();
       ctx.stroke();
 
+      // Subtle Cap Panel Seam Lines
+      ctx.strokeStyle = 'rgba(0, 0, 0, 0.18)';
+      ctx.lineWidth = 0.85;
+      ctx.beginPath();
+      ctx.moveTo(1.5, -18.5);
+      ctx.quadraticCurveTo(-4, -13, -7, -5.5);
+      ctx.moveTo(1.5, -18.5);
+      ctx.quadraticCurveTo(7, -13, 9, -5.5);
+      ctx.stroke();
+
       if (costumeId === 'ginsengPadding') {
-        // Cute Red Ginseng Sprout Leaf on Top of Winter Beanie!
         ctx.fillStyle = '#22c55e';
         ctx.beginPath();
-        ctx.ellipse(-3, -19, 4.5, 2.3, -0.4, 0, Math.PI * 2);
-        ctx.ellipse(3, -19, 4.5, 2.3, 0.4, 0, Math.PI * 2);
+        ctx.ellipse(-3, -19.2, 4.6, 2.3, -0.4, 0, Math.PI * 2);
+        ctx.ellipse(3, -19.2, 4.6, 2.3, 0.4, 0, Math.PI * 2);
         ctx.fill();
       } else if (costumeId === 'baristaKing') {
-        // Barista Beret Tip
         ctx.strokeStyle = '#451a03';
-        ctx.lineWidth = 2;
+        ctx.lineWidth = 2.2;
         ctx.beginPath();
-        ctx.moveTo(0, -18);
-        ctx.lineTo(3, -21);
+        ctx.moveTo(0, -18.5);
+        ctx.lineTo(3, -21.5);
         ctx.stroke();
       } else {
-        // Snapback Front Cutout & Strap Dots
-        ctx.fillStyle = '#3d4641';
+        // Authentic 3D Snapback Front Cutout Window + Dark Forelock Tuft + Pegged Strap!
+        ctx.fillStyle = '#1b201e';
         ctx.beginPath();
-        ctx.arc(2, -5, 4.8, Math.PI, 0);
+        ctx.arc(1.6, -5.0, 4.9, Math.PI, 0);
+        ctx.closePath();
         ctx.fill();
+
+        // Sculpted Dark Forelock Hair Tuft Poking Through Cutout
+        ctx.fillStyle = '#141817';
+        ctx.beginPath();
+        ctx.moveTo(-2.2, -7.2);
+        ctx.lineTo(0.2, -9.4);
+        ctx.lineTo(1.8, -7.8);
+        ctx.lineTo(3.8, -9.2);
+        ctx.lineTo(5.2, -6.8);
+        ctx.closePath();
+        ctx.fill();
+
+        // 3D Plastic Snapback Strap & Tiny Pegs
         ctx.fillStyle = style.capDark;
-        ctx.fillRect(-3, -7, 10, 2.5);
+        ctx.beginPath();
+        ctx.roundRect(-3.6, -6.9, 10.4, 2.4, 1);
+        ctx.fill();
+        ctx.fillStyle = shadeHex(style.capMain, 45);
+        [-1.8, 0.2, 2.2, 4.2].forEach(px => {
+          ctx.beginPath();
+          ctx.arc(px, -5.7, 0.55, 0, Math.PI * 2);
+          ctx.fill();
+        });
       }
     }
 
-    // White Forehead Blaze Stripe
-    ctx.fillStyle = '#f0ede4';
+    // 3D Sculpted Eyebrows
+    ctx.strokeStyle = '#1c2220';
+    ctx.lineWidth = 1.7;
     ctx.beginPath();
-    ctx.moveTo(1.5, -4.5);
-    ctx.lineTo(4, 1.5);
-    ctx.lineTo(1.5, 3);
-    ctx.lineTo(-0.5, 1.5);
-    ctx.closePath();
-    ctx.fill();
+    ctx.arc(-5.6, -1.8, 3.6, Math.PI * 1.18, Math.PI * 1.78);
+    ctx.stroke();
+    ctx.beginPath();
+    ctx.arc(7.6, -1.8, 3.6, Math.PI * 1.22, Math.PI * 1.82);
+    ctx.stroke();
 
-    // Eyes or Cool Gold Hip-Hop Shades!
+    // 3D Glossy Button Eyes (with Natural Blink & Gold Shades Option!)
     if (costumeId === 'goldHipHop') {
-      ctx.fillStyle = '#0f172a';
+      const glassGrad = ctx.createLinearGradient(-10, -4.5, 11, 1.5);
+      glassGrad.addColorStop(0, '#0f172a');
+      glassGrad.addColorStop(0.5, '#334155');
+      glassGrad.addColorStop(1, '#090d16');
+      ctx.fillStyle = glassGrad;
       ctx.strokeStyle = '#facc15';
       ctx.lineWidth = 1.5;
-      ctx.fillRect(-10, -4, 9, 5.5);
-      ctx.strokeRect(-10, -4, 9, 5.5);
-      ctx.fillRect(2, -4, 9, 5.5);
-      ctx.strokeRect(2, -4, 9, 5.5);
       ctx.beginPath();
-      ctx.moveTo(-1, -2);
-      ctx.lineTo(2, -2);
+      ctx.roundRect(-10.5, -4.2, 9.4, 5.6, 1.5);
+      ctx.roundRect(2.2, -4.2, 9.4, 5.6, 1.5);
+      ctx.fill();
+      ctx.stroke();
+      ctx.beginPath();
+      ctx.moveTo(-1.1, -2.0);
+      ctx.lineTo(2.2, -2.0);
+      ctx.stroke();
+    } else if (!overrideCostumeId && typeof agiteJump === 'number' && agiteJump > 0.15) {
+      // Happy Crescent Smiling Eyes (^ ^) from Character Sheet when tapped!
+      ctx.strokeStyle = '#141816';
+      ctx.lineWidth = 2.1;
+      ctx.beginPath();
+      ctx.arc(-5.2, -0.6, 3.0, Math.PI * 1.15, Math.PI * 1.85);
+      ctx.stroke();
+      ctx.beginPath();
+      ctx.arc(7.4, -0.6, 3.0, Math.PI * 1.15, Math.PI * 1.85);
+      ctx.stroke();
+    } else if (isBlinking) {
+      ctx.strokeStyle = '#111615';
+      ctx.lineWidth = 2.0;
+      ctx.beginPath();
+      ctx.arc(-5.2, -0.5, 2.8, 0.15, Math.PI - 0.15);
+      ctx.stroke();
+      ctx.beginPath();
+      ctx.arc(7.4, -0.5, 2.8, 0.15, Math.PI - 0.15);
       ctx.stroke();
     } else {
-      ctx.strokeStyle = '#141816';
-      ctx.lineWidth = 2;
+      const drawGlossyEye = (ex, ey) => {
+        const eyeGrad = ctx.createRadialGradient(ex - 0.6, ey - 0.8, 0.3, ex, ey, 2.7);
+        eyeGrad.addColorStop(0, '#38413e');
+        eyeGrad.addColorStop(0.55, '#141917');
+        eyeGrad.addColorStop(1, '#050706');
+        ctx.fillStyle = eyeGrad;
+        ctx.beginPath();
+        ctx.ellipse(ex, ey, 2.35, 2.65, 0, 0, Math.PI * 2);
+        ctx.fill();
+        // Dual 3D Specular Catchlights
+        ctx.fillStyle = '#ffffff';
+        ctx.beginPath();
+        ctx.arc(ex - 0.75, ey - 0.9, 0.92, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.fillStyle = 'rgba(255, 255, 255, 0.7)';
+        ctx.beginPath();
+        ctx.arc(ex + 0.8, ey + 0.85, 0.45, 0, Math.PI * 2);
+        ctx.fill();
+      };
+      drawGlossyEye(-5.0, -0.8);
+      drawGlossyEye(7.4, -0.8);
+    }
+
+    // Plump 3D Rounded Cream-Ivory Muzzle / Snout
+    const muzGrad = ctx.createRadialGradient(-0.5, 4.5, 1.5, 1.8, 7.8, 13.5);
+    muzGrad.addColorStop(0, '#fcfaf5');
+    muzGrad.addColorStop(0.58, '#e8e2d4');
+    muzGrad.addColorStop(1, '#bdb5a4');
+    ctx.fillStyle = muzGrad;
+    ctx.strokeStyle = softOutline;
+    ctx.lineWidth = 1.25;
+    ctx.beginPath();
+    ctx.ellipse(1.8, 7.6, 12.6, 8.6, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+
+    // Sculpted 3D Oval Nostrils with Soft Rim
+    [[-3.2, 4.3, -0.32], [6.8, 4.3, 0.32]].forEach(([nx, ny, nrot]) => {
+      ctx.fillStyle = '#232927';
       ctx.beginPath();
-      ctx.arc(-5.5, -1, 3, Math.PI * 1.15, Math.PI * 1.85);
+      ctx.ellipse(nx, ny, 1.75, 1.2, nrot, 0, Math.PI * 2);
+      ctx.fill();
+    });
+
+    // Cheerful 3D Smile (Opens wider into a joyful laugh when tapped in Agite!)
+    if (!overrideCostumeId && typeof agiteJump === 'number' && agiteJump > 0.15) {
+      ctx.fillStyle = '#681d1b';
+      ctx.beginPath();
+      ctx.arc(1.8, 7.4, 6.8, 0.1, Math.PI - 0.1);
+      ctx.closePath();
+      ctx.fill();
+      ctx.fillStyle = '#ffffff';
+      ctx.fillRect(-3.4, 7.5, 10.4, 2.0);
+      ctx.fillStyle = '#f472b6';
+      ctx.beginPath();
+      ctx.ellipse(1.8, 12.0, 3.8, 1.8, 0, 0, Math.PI * 2);
+      ctx.fill();
+    } else {
+      // Charming 3D Sculpted Smile matching the 3D Turnaround Model + Subtle Cheerful Teeth Hint
+      ctx.strokeStyle = '#262d2a';
+      ctx.lineWidth = 1.85;
+      ctx.beginPath();
+      ctx.arc(1.8, 6.6, 6.6, 0.22, Math.PI - 0.22);
+      ctx.stroke();
+      // Subtle 3D Smile Corner Dimples
+      ctx.lineWidth = 1.1;
+      ctx.beginPath();
+      ctx.arc(-4.6, 7.6, 1.3, -0.6, 0.9);
       ctx.stroke();
       ctx.beginPath();
-      ctx.arc(7.5, -1, 3, Math.PI * 1.15, Math.PI * 1.85);
+      ctx.arc(8.2, 7.6, 1.3, Math.PI - 0.9, Math.PI + 0.6);
       ctx.stroke();
     }
 
-    // Cream Muzzle / Snout
-    ctx.fillStyle = '#ebe6d8';
-    ctx.strokeStyle = outline;
-    ctx.lineWidth = 1.5;
-    ctx.beginPath();
-    ctx.ellipse(2, 7.5, 12.5, 8.5, 0, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.stroke();
-
-    // Cute Nostrils
-    ctx.fillStyle = '#363e3a';
-    ctx.beginPath();
-    ctx.ellipse(-2.5, 4.2, 1.6, 1.1, -0.3, 0, Math.PI * 2);
-    ctx.ellipse(7, 4.2, 1.6, 1.1, 0.3, 0, Math.PI * 2);
-    ctx.fill();
-
-    // Big Cheerful Open Smile
-    ctx.fillStyle = '#6e2320';
-    ctx.beginPath();
-    ctx.arc(2, 7.2, 7.2, 0.1, Math.PI - 0.1);
-    ctx.closePath();
-    ctx.fill();
-    ctx.stroke();
-    ctx.fillStyle = '#ffffff';
-    ctx.fillRect(-3.5, 7.3, 11, 2.1);
-    ctx.fillStyle = '#e57368';
-    ctx.beginPath();
-    ctx.ellipse(2, 12.2, 4.2, 2, 0, 0, Math.PI * 2);
-    ctx.fill();
-
-    // Sound Vibe Arcs
+    // Acoustic Vibe Arcs
     const pulse = Math.sin(t * 8) * 1.5;
-    ctx.strokeStyle = 'rgba(255, 255, 255, 0.55)';
-    ctx.lineWidth = 1.3;
+    ctx.strokeStyle = 'rgba(255, 255, 255, 0.5)';
+    ctx.lineWidth = 1.25;
     ctx.beginPath();
-    ctx.arc(-18 - pulse, -4, 6, Math.PI * 0.7, Math.PI * 1.3);
+    ctx.arc(-18 - pulse, -4, 5.8, Math.PI * 0.72, Math.PI * 1.28);
     ctx.stroke();
     ctx.beginPath();
-    ctx.arc(18 + pulse, -4, 6, -Math.PI * 0.3, Math.PI * 0.3);
+    ctx.arc(18 + pulse, -4, 5.8, -Math.PI * 0.28, Math.PI * 0.28);
     ctx.stroke();
 
     ctx.restore();
 
-    // Floating Musical Notes (♪ ♫)
+    // Floating 3D Musical Notes (♪ ♫)
     ctx.fillStyle = '#ffd166';
     ctx.font = '900 12px sans-serif';
     ctx.fillText('♪', -28, -44 + Math.sin(t * 4) * 4);
@@ -1738,215 +2118,360 @@ function drawHipmangi(ctx, x, y, t, scale = 1, isLobby = false, overrideCostumeI
     return;
   }
 
-  // ==================== BATTLE POSE (Bipedal Hip-Hop Donkey Facing Right + Costume) ====================
+  // ==================== 3D MODELED BATTLE POSE (Side-3/4 View from 3D Turnaround Sheet) ====================
   const isKicking = hero.kickFlash > 0.12;
-  const bob = Math.sin(t * 11) * 2.4;
-  const stride = Math.sin(t * 12) * 5;
+  const bob = Math.sin(t * 11) * 2.3;
+  const earSpring = Math.sin(t * 11 - 0.65) * 0.09;
+  const stride = Math.sin(t * 12) * 5.0;
 
-  // Ground Shadow
-  ctx.fillStyle = costumeId === 'default' ? 'rgba(0, 0, 0, 0.35)' : 'rgba(250, 204, 21, 0.28)';
+  // 1. Soft 3D Ground Shadow
+  const bShadow = ctx.createRadialGradient(0, 18.2, 2, 0, 18.2, 21);
+  if (costumeId === 'default') {
+    bShadow.addColorStop(0, 'rgba(10, 15, 25, 0.50)');
+    bShadow.addColorStop(0.65, 'rgba(10, 15, 25, 0.20)');
+    bShadow.addColorStop(1, 'rgba(10, 15, 25, 0)');
+  } else {
+    bShadow.addColorStop(0, 'rgba(250, 204, 21, 0.42)');
+    bShadow.addColorStop(0.65, 'rgba(15, 23, 42, 0.22)');
+    bShadow.addColorStop(1, 'rgba(15, 23, 42, 0)');
+  }
+  ctx.fillStyle = bShadow;
   ctx.beginPath();
-  ctx.ellipse(0, 18, 19, 5.5, 0, 0, Math.PI * 2);
+  ctx.ellipse(0, 18.2, 21, 5.6, 0, 0, Math.PI * 2);
   ctx.fill();
 
-  // Donkey Tail with Dark Tuft
-  const tailSwing = Math.sin(t * 10) * 3.5;
-  ctx.strokeStyle = '#3b433e';
-  ctx.lineWidth = 3;
+  // 2. 3D Donkey Tail with Fluffy Dark Brush Tip (matching Side/3-4 Turnaround)
+  const tailSwing = Math.sin(t * 10) * 3.4;
+  ctx.strokeStyle = '#3f4844';
+  ctx.lineWidth = 3.0;
   ctx.beginPath();
   ctx.moveTo(-10, 3 + bob);
-  ctx.quadraticCurveTo(-20, 6 + bob, -24, 1 + tailSwing);
+  ctx.quadraticCurveTo(-19.5, 7 + bob, -24, 2 + tailSwing);
   ctx.stroke();
-  ctx.fillStyle = '#222825';
+
+  const bTuftGrad = ctx.createRadialGradient(-26, 1 + tailSwing, 0.8, -26.5, 1.5 + tailSwing, 5.8);
+  bTuftGrad.addColorStop(0, '#353d3a');
+  bTuftGrad.addColorStop(1, '#141817');
+  ctx.fillStyle = bTuftGrad;
   ctx.beginPath();
-  ctx.ellipse(-26, 0 + tailSwing, 4.5, 2.8, -0.25, 0, Math.PI * 2);
+  ctx.ellipse(-26.5, 1.2 + tailSwing, 5.0, 3.0, -0.28, 0, Math.PI * 2);
   ctx.fill();
 
-  // Side Legs & Costume Sneakers
-  const drawSideLeg = (lx, ly, rot) => {
+  // 3. 3D Side Legs & Chunky White Sneakers with Lace Bars
+  const draw3DSideLeg = (lx, ly, rot, isBackLeg) => {
     ctx.save();
     ctx.translate(lx, ly);
     ctx.rotate(rot);
-    ctx.fillStyle = '#333b37';
-    ctx.strokeStyle = outline;
-    ctx.lineWidth = 1.5;
+
+    const legGrad = ctx.createLinearGradient(-5, 0, 5, 0);
+    legGrad.addColorStop(0, isBackLeg ? '#262b29' : '#3a413e');
+    legGrad.addColorStop(1, '#151918');
+    ctx.fillStyle = legGrad;
+    ctx.strokeStyle = softOutline;
+    ctx.lineWidth = 1.2;
     ctx.beginPath();
-    ctx.roundRect(-5, 0, 10, 11, 3);
+    ctx.roundRect(-5, 0, 10, 10.8, 3.2);
     ctx.fill();
     ctx.stroke();
-    ctx.fillStyle = style.shoeColor;
+
+    // Chunky 3D Side Sneaker
+    const sGrad = ctx.createRadialGradient(3, 9.5, 1, 2, 11, 10);
+    sGrad.addColorStop(0, shadeHex(style.shoeColor, 18));
+    sGrad.addColorStop(0.65, style.shoeColor);
+    sGrad.addColorStop(1, shadeHex(style.shoeColor, -34));
+    ctx.fillStyle = sGrad;
     ctx.beginPath();
-    ctx.roundRect(-5, 8, 14, 6.5, 3);
+    ctx.roundRect(-5.2, 7.8, 14.5, 6.8, 3.4);
     ctx.fill();
     ctx.stroke();
-    ctx.fillStyle = '#d6cfc2';
-    ctx.fillRect(-4.5, 12.2, 13, 2);
+
+    // Cushioned Sole & 3 Crisp White Lace Bars
+    ctx.fillStyle = '#cbd5e1';
+    ctx.beginPath();
+    ctx.roundRect(-4.8, 12.1, 13.7, 2.3, 1.1);
+    ctx.fill();
+
+    ctx.strokeStyle = '#ffffff';
+    ctx.lineWidth = 1.1;
+    [1.2, 3.0, 4.8].forEach(sx => {
+      ctx.beginPath();
+      ctx.moveTo(sx, 8.4);
+      ctx.lineTo(sx + 1.0, 10.2);
+      ctx.stroke();
+    });
     ctx.restore();
   };
 
   if (isKicking) {
-    drawSideLeg(-6, 3, 0.15);
-    drawSideLeg(8, 0, -1.15);
+    draw3DSideLeg(-6, 3, 0.15, true);
+    draw3DSideLeg(8, 0, -1.15, false);
   } else {
-    drawSideLeg(-4 - stride * 0.4, 3 + bob * 0.3, -stride * 0.05);
-    drawSideLeg(4 + stride * 0.4, 3 + bob * 0.3, stride * 0.05);
+    draw3DSideLeg(-4.2 - stride * 0.42, 3 + bob * 0.3, -stride * 0.055, true);
+    draw3DSideLeg(4.2 + stride * 0.42, 3 + bob * 0.3, stride * 0.055, false);
   }
 
-  // Torso: Costume Shirt + Jacket / Padding / Hanbok / Apron
+  // 4. 3D Torso: Graphic Tee + Detailed 3D Denim Jacket (Side-3/4 View)
   ctx.save();
   ctx.translate(0, bob);
   if (isKicking) ctx.rotate(-0.18);
 
-  ctx.fillStyle = style.shirtColor;
-  ctx.strokeStyle = outline;
-  ctx.lineWidth = 1.5;
+  // Inner Shaded Tee Chest Visible at Front-Right
+  const bTeeGrad = ctx.createLinearGradient(-4, -16, 11, 4);
+  bTeeGrad.addColorStop(0, shadeHex(style.shirtColor, 12));
+  bTeeGrad.addColorStop(1, shadeHex(style.shirtColor, -26));
+  ctx.fillStyle = bTeeGrad;
+  ctx.strokeStyle = softOutline;
+  ctx.lineWidth = 1.25;
   ctx.beginPath();
-  ctx.roundRect(-8, -16, 18, 21, 4);
+  ctx.roundRect(-7.5, -16, 18.2, 21, 4);
   ctx.fill();
   ctx.stroke();
 
-  const battleCoatHeight = costumeId === 'maisanDosa' ? 25 : 21;
-  ctx.fillStyle = style.jacketMain;
+  if (costumeId !== 'baristaKing') {
+    drawFlameEmblem(6.8, -5.2, 0.76);
+  }
+
+  // Side-3/4 Jacket Body with Volumetric Shading
+  const battleCoatHeight = costumeId === 'maisanDosa' ? 25 : 21.2;
+  const bJackGrad = ctx.createLinearGradient(-12.5, -16, 5, 5);
+  bJackGrad.addColorStop(0, shadeHex(style.jacketMain, 26));
+  bJackGrad.addColorStop(0.55, style.jacketMain);
+  bJackGrad.addColorStop(1, shadeHex(style.jacketMain, -36));
+  ctx.fillStyle = bJackGrad;
   ctx.beginPath();
-  ctx.roundRect(-12, -16, 16, battleCoatHeight, 3.5);
+  ctx.roundRect(-12.5, -16, 16.5, battleCoatHeight, 3.6);
   ctx.fill();
   ctx.stroke();
 
   if (costumeId === 'goldHipHop') {
-    // Gold Hip-Hop Chain on Chest
     ctx.strokeStyle = '#facc15';
     ctx.lineWidth = 2.2;
     ctx.beginPath();
     ctx.arc(5, -11, 5, 0.2, Math.PI * 0.9);
     ctx.stroke();
+    [-11, -6, -1, 3].forEach(by => drawSnapButton(2.2, by, 0.9, true));
   } else if (costumeId === 'ginsengPadding') {
-    // White Fur Collar Trim on Red Ginseng Puffer
-    ctx.strokeStyle = '#fef2f2';
-    ctx.lineWidth = 3;
+    ctx.strokeStyle = 'rgba(69, 10, 10, 0.5)';
+    ctx.lineWidth = 1.2;
+    [-9, -3, 3].forEach(qy => {
+      ctx.beginPath();
+      ctx.moveTo(-12, qy);
+      ctx.lineTo(3.5, qy);
+      ctx.stroke();
+    });
+    ctx.strokeStyle = '#fff1f2';
+    ctx.lineWidth = 3.2;
     ctx.beginPath();
-    ctx.moveTo(-11, -15);
-    ctx.lineTo(3, -14);
+    ctx.moveTo(-11, -15.2);
+    ctx.lineTo(3.5, -13.8);
     ctx.stroke();
   } else if (costumeId === 'maisanDosa') {
-    // Flowing Crimson Ribbon Tie on Jade Durumagi
     ctx.fillStyle = '#e11d48';
-    ctx.fillRect(3, -11, 5, 9);
-  } else {
-    ctx.fillStyle = style.jacketSub;
     ctx.beginPath();
-    ctx.moveTo(-8, -16);
-    ctx.lineTo(2, -16);
-    ctx.lineTo(0, -11);
-    ctx.lineTo(-9, -12);
+    ctx.roundRect(3, -11, 5, 9.5, 1.5);
+    ctx.fill();
+  } else {
+    // 3D Denim Folded Collar, Chest Pocket + Silver Button + Amber Top-Stitching!
+    ctx.fillStyle = shadeHex(style.jacketMain, 22);
+    ctx.beginPath();
+    ctx.moveTo(-10.5, -16.2);
+    ctx.lineTo(3.5, -16.2);
+    ctx.lineTo(1.5, -11.2);
+    ctx.lineTo(-10.5, -12.5);
     ctx.closePath();
     ctx.fill();
+    ctx.stroke();
+
+    ctx.save();
+    ctx.strokeStyle = costumeId === 'default' ? 'rgba(217, 155, 82, 0.8)' : 'rgba(255, 255, 255, 0.28)';
+    ctx.lineWidth = 0.85;
+    ctx.setLineDash([1.6, 1.4]);
+    ctx.beginPath();
+    ctx.moveTo(2.0, -14.5);
+    ctx.lineTo(2.0, 4.2);
+    ctx.moveTo(-12, 3.2);
+    ctx.lineTo(3.5, 3.2);
+    ctx.stroke();
+    ctx.restore();
+
+    // Side Chest Flap Pocket & Silver Snap Buttons
+    ctx.fillStyle = shadeHex(style.jacketSub, -4);
+    ctx.lineWidth = 0.9;
+    ctx.beginPath();
+    ctx.roundRect(-4.2, -9.2, 5.2, 5.4, 1.1);
+    ctx.fill();
+    ctx.stroke();
+    drawSnapButton(-1.6, -7.5, 0.8, false);
+    drawSnapButton(-9.5, 3.2, 0.85, false);
   }
-  // Costume Sleeve & Dark Hoof Hand + Equipped Weapon in Battle!
-  const armSwing = hero.throwTimer > 0 ? -1.25 : Math.sin(t * 12) * 0.25;
+
+  // 5. Swinging 3D Arm, Denim Cuff & Dark Hoof Hand Holding Equipped Weapon
+  const armSwing = hero.throwTimer > 0 ? -1.25 : Math.sin(t * 12) * 0.26;
   ctx.save();
-  ctx.translate(-2, -11);
+  ctx.translate(-2.2, -11);
   ctx.rotate(armSwing);
-  ctx.fillStyle = style.sleeveColor;
+  const bArmGrad = ctx.createLinearGradient(-4.5, 0, 4.5, 13);
+  bArmGrad.addColorStop(0, shadeHex(style.sleeveColor, 24));
+  bArmGrad.addColorStop(0.6, style.sleeveColor);
+  bArmGrad.addColorStop(1, shadeHex(style.sleeveColor, -34));
+  ctx.fillStyle = bArmGrad;
+  ctx.strokeStyle = softOutline;
+  ctx.lineWidth = 1.2;
   ctx.beginPath();
-  ctx.roundRect(-4, 0, 8, 13, 3.5);
+  ctx.roundRect(-4.2, 0, 8.4, 13.2, 3.6);
   ctx.fill();
   ctx.stroke();
-  ctx.fillStyle = '#292f2c';
+
+  // Rolled Cuff
+  ctx.fillStyle = shadeHex(style.jacketMain, 20);
   ctx.beginPath();
-  ctx.arc(0, 14.5, 3.2, 0, Math.PI * 2);
+  ctx.roundRect(-4.4, 10.6, 8.8, 2.6, 1.1);
+  ctx.fill();
+
+  const bHoofGrad = ctx.createRadialGradient(-0.5, 14, 0.4, 0, 14.8, 3.8);
+  bHoofGrad.addColorStop(0, '#47504c');
+  bHoofGrad.addColorStop(1, '#151918');
+  ctx.fillStyle = bHoofGrad;
+  ctx.beginPath();
+  ctx.arc(0, 14.8, 3.4, 0, Math.PI * 2);
   ctx.fill();
   ctx.stroke();
-  drawWeaponModel(ctx, equippedWeapon, 7, 13.5, 0.72, 0.25);
+  drawWeaponModel(ctx, equippedWeapon, 7.2, 13.6, 0.72, 0.25);
   ctx.restore();
 
-  // ==================== HEAD (Side-3/4 View Facing Right + Costume Headgear) ====================
-  ctx.translate(1, -28);
+  // ==================== 6. 3D SCULPTED HEAD (Side-3/4 View Facing Right) ====================
+  ctx.translate(1.2, -28);
 
-  // Far Ear
+  // Far 3D Ear with Spring Follow-Through
   ctx.save();
-  ctx.translate(4, -10);
-  ctx.rotate(0.22);
-  ctx.fillStyle = '#353d39';
+  ctx.translate(4.2, -10);
+  ctx.rotate(0.22 + earSpring * 0.8);
+  const farEarGrad = ctx.createLinearGradient(-3, -20, 4, 0);
+  farEarGrad.addColorStop(0, '#55615c');
+  farEarGrad.addColorStop(1, '#232927');
+  ctx.fillStyle = farEarGrad;
+  ctx.strokeStyle = softOutline;
+  ctx.lineWidth = 1.2;
   ctx.beginPath();
-  ctx.ellipse(0, -9, 4.5, 11.5, 0, 0, Math.PI * 2);
+  ctx.moveTo(-3.2, 0);
+  ctx.quadraticCurveTo(-6.0, -10.5, 0, -21.5);
+  ctx.quadraticCurveTo(6.0, -10.5, 3.2, 0);
+  ctx.closePath();
   ctx.fill();
   ctx.stroke();
-  ctx.fillStyle = '#9e9782';
+  ctx.fillStyle = '#b8a193';
   ctx.beginPath();
-  ctx.ellipse(0.5, -8, 2.3, 7.5, 0, 0, Math.PI * 2);
+  ctx.ellipse(0.6, -8.5, 2.2, 7.2, 0, 0, Math.PI * 2);
   ctx.fill();
   ctx.restore();
 
-  // Dark Mane Tuft at Nape
-  ctx.fillStyle = '#222825';
+  // Sculpted Dark Mane Tuft at Nape (from Side Turnaround Sheet!)
+  ctx.fillStyle = '#181d1b';
   ctx.beginPath();
-  ctx.moveTo(-12, -2);
-  ctx.lineTo(-16, 1);
-  ctx.lineTo(-12, 3);
-  ctx.lineTo(-15, 6);
-  ctx.lineTo(-10, 7);
+  ctx.moveTo(-11.5, -3);
+  ctx.lineTo(-16.2, 0.5);
+  ctx.lineTo(-12.2, 2.5);
+  ctx.lineTo(-15.5, 5.8);
+  ctx.lineTo(-10.0, 7.2);
   ctx.closePath();
   ctx.fill();
 
-  // Dark Charcoal Donkey Head
-  ctx.fillStyle = '#3d4641';
+  // 3D Volumetric Side-3/4 Donkey Head
+  const bHeadGrad = ctx.createRadialGradient(-2, -4, 1.8, 0, 1, 15.5);
+  bHeadGrad.addColorStop(0, '#687570');
+  bHeadGrad.addColorStop(0.5, '#46504c');
+  bHeadGrad.addColorStop(0.88, '#2d3431');
+  bHeadGrad.addColorStop(1, '#1c211f');
+  ctx.fillStyle = bHeadGrad;
+  ctx.strokeStyle = softOutline;
+  ctx.lineWidth = 1.25;
   ctx.beginPath();
-  ctx.ellipse(0, 1, 12.5, 11.5, 0, 0, Math.PI * 2);
+  ctx.ellipse(0, 1, 12.8, 11.6, 0, 0, Math.PI * 2);
   ctx.fill();
   ctx.stroke();
 
-  // White Forehead Blaze Stripe
-  ctx.fillStyle = '#f0ede4';
+  // White Forehead Blaze Stripe on Front-Right Bridge
+  const bBlazeGrad = ctx.createLinearGradient(6, -5.5, 10, 2.5);
+  bBlazeGrad.addColorStop(0, '#ffffff');
+  bBlazeGrad.addColorStop(1, '#dcd7cb');
+  ctx.fillStyle = bBlazeGrad;
   ctx.beginPath();
-  ctx.moveTo(7, -5);
-  ctx.lineTo(11, 0);
-  ctx.lineTo(8.5, 2);
-  ctx.lineTo(5.5, -2);
+  ctx.moveTo(6.5, -5.2);
+  ctx.lineTo(9.2, -4.5);
+  ctx.lineTo(11.4, 0.8);
+  ctx.lineTo(8.6, 2.4);
+  ctx.lineTo(5.6, -1.6);
   ctx.closePath();
   ctx.fill();
 
-  // Cream Snout / Muzzle
-  ctx.fillStyle = '#ebe6d8';
+  // Plump 3D Cream Snout / Muzzle Projecting Right
+  const bMuzGrad = ctx.createRadialGradient(9.5, 1.5, 1.2, 11.8, 4.8, 10.5);
+  bMuzGrad.addColorStop(0, '#fcfaf5');
+  bMuzGrad.addColorStop(0.6, '#e7e1d2');
+  bMuzGrad.addColorStop(1, '#bcb4a3');
+  ctx.fillStyle = bMuzGrad;
   ctx.beginPath();
-  ctx.ellipse(11.5, 4.5, 8.5, 6.8, 0.1, 0, Math.PI * 2);
+  ctx.ellipse(11.8, 4.6, 8.8, 7.0, 0.08, 0, Math.PI * 2);
   ctx.fill();
   ctx.stroke();
 
-  // Nostril & Confident Happy Smile
-  ctx.fillStyle = '#363e3a';
+  // Sculpted Nostril & Confident 3D Side Smile
+  ctx.fillStyle = '#222826';
   ctx.beginPath();
-  ctx.ellipse(15.5, 2.2, 1.5, 1.1, 0.2, 0, Math.PI * 2);
+  ctx.ellipse(15.8, 2.2, 1.6, 1.15, 0.22, 0, Math.PI * 2);
   ctx.fill();
 
-  ctx.strokeStyle = '#262b28';
+  ctx.strokeStyle = '#252b29';
+  ctx.lineWidth = 1.65;
+  ctx.beginPath();
+  ctx.arc(11.4, 4.6, 5.2, 0.18, Math.PI * 0.78);
+  ctx.stroke();
+
+  // Arched 3D Eyebrow + Glossy 3D Eye (with Blink & Shades Support)
+  ctx.strokeStyle = '#1b201e';
   ctx.lineWidth = 1.6;
   ctx.beginPath();
-  ctx.arc(11.5, 4.8, 5, 0.15, Math.PI * 0.78);
+  ctx.arc(5.4, -2.5, 3.2, Math.PI * 1.15, Math.PI * 1.85);
   ctx.stroke();
 
-  // Eye or Cool Hip-Hop Shades!
   if (costumeId === 'goldHipHop') {
     ctx.fillStyle = '#0f172a';
     ctx.strokeStyle = '#facc15';
     ctx.lineWidth = 1.4;
-    ctx.fillRect(1, -4, 9, 5);
-    ctx.strokeRect(1, -4, 9, 5);
-  } else {
-    ctx.fillStyle = '#141816';
     ctx.beginPath();
-    ctx.ellipse(5.5, -1, 2.3, 2.7, 0, 0, Math.PI * 2);
+    ctx.roundRect(1, -4.2, 9.2, 5.0, 1.2);
+    ctx.fill();
+    ctx.stroke();
+  } else if (isBlinking) {
+    ctx.strokeStyle = '#111615';
+    ctx.lineWidth = 1.9;
+    ctx.beginPath();
+    ctx.arc(5.6, -0.8, 2.4, 0.15, Math.PI - 0.15);
+    ctx.stroke();
+  } else {
+    const sEyeGrad = ctx.createRadialGradient(5.0, -1.6, 0.2, 5.6, -1.0, 2.8);
+    sEyeGrad.addColorStop(0, '#38413e');
+    sEyeGrad.addColorStop(0.55, '#141917');
+    sEyeGrad.addColorStop(1, '#050706');
+    ctx.fillStyle = sEyeGrad;
+    ctx.beginPath();
+    ctx.ellipse(5.6, -1.0, 2.35, 2.75, 0, 0, Math.PI * 2);
     ctx.fill();
     ctx.fillStyle = '#ffffff';
     ctx.beginPath();
-    ctx.arc(6.2, -1.8, 0.9, 0, Math.PI * 2);
+    ctx.arc(6.2, -1.85, 0.95, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = 'rgba(255,255,255,0.65)';
+    ctx.beginPath();
+    ctx.arc(4.9, -0.2, 0.42, 0, Math.PI * 2);
     ctx.fill();
   }
 
-  // Costume Headgear in Side Battle View!
+  // 3D Costume Headgear in Side-3/4 Battle View
   if (costumeId === 'maisanDosa') {
     ctx.fillStyle = 'rgba(15, 23, 42, 0.92)';
-    ctx.strokeStyle = outline;
-    ctx.lineWidth = 1.5;
+    ctx.strokeStyle = softOutline;
+    ctx.lineWidth = 1.3;
     ctx.beginPath();
     ctx.ellipse(0, -9, 21, 4.2, 0, 0, Math.PI * 2);
     ctx.fill();
@@ -1956,46 +2481,86 @@ function drawHipmangi(ctx, x, y, t, scale = 1, isLobby = false, overrideCostumeI
     ctx.fill();
     ctx.stroke();
   } else {
+    // 3D Backwards Snapback Rear Brim Sticking Out Left-Back (exact Side Turnaround Silhouette!)
     if (costumeId !== 'baristaKing') {
-      ctx.fillStyle = style.capDark;
-      ctx.strokeStyle = outline;
-      ctx.lineWidth = 1.5;
+      const bVisorGrad = ctx.createLinearGradient(-21, -3, -8, 1.5);
+      bVisorGrad.addColorStop(0, shadeHex(style.capMain, 10));
+      bVisorGrad.addColorStop(1, shadeHex(style.capDark, -24));
+      ctx.fillStyle = bVisorGrad;
+      ctx.strokeStyle = softOutline;
+      ctx.lineWidth = 1.2;
       ctx.beginPath();
-      ctx.moveTo(-9, -4);
-      ctx.quadraticCurveTo(-22, -3, -20, 1);
-      ctx.quadraticCurveTo(-14, 1.5, -8, -1);
+      ctx.moveTo(-8.5, -4.2);
+      ctx.quadraticCurveTo(-22.5, -2.5, -20.5, 1.4);
+      ctx.quadraticCurveTo(-14.2, 1.8, -7.8, -1.0);
       ctx.closePath();
       ctx.fill();
       ctx.stroke();
     }
 
-    ctx.fillStyle = style.capMain;
+    // 3D Spherical Cap Crown
+    const bCapGrad = ctx.createRadialGradient(-3, -11, 1.5, -1, -4, 13.5);
+    bCapGrad.addColorStop(0, shadeHex(style.capMain, 38));
+    bCapGrad.addColorStop(0.55, style.capMain);
+    bCapGrad.addColorStop(1, shadeHex(style.capDark, -22));
+    ctx.fillStyle = bCapGrad;
+    ctx.strokeStyle = softOutline;
+    ctx.lineWidth = 1.2;
     ctx.beginPath();
-    ctx.arc(-1, -3.5, 11.5, Math.PI * 0.98, Math.PI * -0.12);
+    ctx.arc(-1, -3.5, 11.8, Math.PI * 0.98, Math.PI * -0.12);
     ctx.closePath();
     ctx.fill();
     ctx.stroke();
 
+    // Front Forelock Tuft Poking Out Ahead of Cap Rim (exact Side Turnaround Detail!)
+    if (costumeId !== 'ginsengPadding' && costumeId !== 'baristaKing') {
+      ctx.fillStyle = '#181d1b';
+      ctx.beginPath();
+      ctx.moveTo(8.5, -6.8);
+      ctx.lineTo(13.2, -7.6);
+      ctx.lineTo(10.8, -5.2);
+      ctx.lineTo(12.6, -4.0);
+      ctx.lineTo(8.2, -4.2);
+      ctx.closePath();
+      ctx.fill();
+    }
+
     if (costumeId === 'ginsengPadding') {
       ctx.fillStyle = '#22c55e';
       ctx.beginPath();
-      ctx.ellipse(-1, -17, 4.5, 2.2, -0.3, 0, Math.PI * 2);
+      ctx.ellipse(-1, -17.2, 4.5, 2.2, -0.3, 0, Math.PI * 2);
       ctx.fill();
     }
   }
 
-  // Near Ear poking up
+  // Near 3D Sculpted Ear Poking Up Through Cap with Spring Bounce!
   ctx.save();
-  ctx.translate(-3, -10);
-  ctx.rotate(-0.18);
-  ctx.fillStyle = '#3d4641';
+  ctx.translate(-3.0, -9.8);
+  ctx.rotate(-0.18 - earSpring);
+  const nearEarGrad = ctx.createLinearGradient(-4, -22, 4, 0);
+  nearEarGrad.addColorStop(0, '#6a7872');
+  nearEarGrad.addColorStop(0.55, '#46504c');
+  nearEarGrad.addColorStop(1, '#262d2a');
+  ctx.fillStyle = nearEarGrad;
+  ctx.strokeStyle = softOutline;
+  ctx.lineWidth = 1.2;
   ctx.beginPath();
-  ctx.ellipse(0, -10, 4.8, 12, 0, 0, Math.PI * 2);
+  ctx.moveTo(-3.5, 0);
+  ctx.quadraticCurveTo(-6.5, -11, 0, -23);
+  ctx.quadraticCurveTo(6.5, -11, 3.5, 0);
+  ctx.closePath();
   ctx.fill();
   ctx.stroke();
-  ctx.fillStyle = '#9e9782';
+
+  const nearInner = ctx.createLinearGradient(0, -19, 0, -2);
+  nearInner.addColorStop(0, '#9c8376');
+  nearInner.addColorStop(1, '#d8c7bb');
+  ctx.fillStyle = nearInner;
   ctx.beginPath();
-  ctx.ellipse(0.6, -9, 2.4, 8, 0, 0, Math.PI * 2);
+  ctx.moveTo(-1.8, -2);
+  ctx.quadraticCurveTo(-3.6, -10.5, 0.4, -18.5);
+  ctx.quadraticCurveTo(3.8, -10.5, 2.0, -2);
+  ctx.closePath();
   ctx.fill();
   ctx.restore();
 

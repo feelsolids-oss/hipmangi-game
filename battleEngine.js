@@ -1752,7 +1752,7 @@ function stepGameFrame(now) {
       ...companions
         .filter(c => c.summonTimeLeft > 0)
         .map(c => ({
-          y: hero.y + c.offsetY,
+          y: c.id === 'buru' ? hero.y + 2 : hero.y + c.offsetY,
           draw: () => {
             const lungeOffset = Math.sin((c.lunge || 0) * Math.PI) * 10;
             const cx = hero.x + c.offsetX + lungeOffset;
