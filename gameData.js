@@ -62,6 +62,143 @@ function playTone(freq, dur, type = 'triangle', vol = 0.05) {
   }
 }
 
+// ==================== 🎬 20-SECOND PURE-CODE OPENING TUNE SYNTHESIZER ====================
+let openingBgmTimer = null;
+let openingStepIdx = 0;
+let openingElapsedSec = 0;
+const OPENING_LOOP_SEC = 20.0;
+
+// 20초 분량(80스텝 * 0.25s = 20.0s) 감성 어쿠스틱/일렉피아노 + 붐뱁 힙합 오프닝 악보
+// 0~6s: 서울 밤거리 빗속 애환(잔잔한 마이너 피아노 아르페지오)
+// 6~13s: 진안 옥탑방 정착 & 마이산 달빛(따뜻한 코드 & 베이스 그루브)
+// 13~20s: 용담호 펜트하우스 출정 선언(희망찬 멜로디 리드 & 비트 상승)
+const OPENING_MELODY_80 = [
+  // 0.0s ~ 5.0s (20 steps: 쓸쓸하고 서정적인 서울 밤거리 도입)
+  329.63, 0, 392.00, 0, 493.88, 0, 392.00, 0,
+  293.66, 0, 349.23, 0, 440.00, 0, 349.23, 0,
+  261.63, 0, 329.63, 0,
+  // 5.0s ~ 10.0s (20 steps: 진안 옥탑방 정착과 따뜻한 코드 전개)
+  392.00, 0, 293.66, 329.63, 392.00, 0, 440.00, 0,
+  523.25, 0, 493.88, 440.00, 392.00, 0, 329.63, 0,
+  349.23, 0, 392.00, 440.00,
+  // 10.0s ~ 15.0s (20 steps: 마이산 탑사의 빛 & 수호 정령 각성 리듬)
+  523.25, 0, 659.25, 0, 587.33, 523.25, 493.88, 0,
+  440.00, 0, 523.25, 0, 493.88, 440.00, 392.00, 0,
+  440.00, 0, 493.88, 523.25,
+  // 15.0s ~ 20.0s (20 steps: 옥탑방 탈출 & 용담호 골든 펜트하우스 출정 피날레)
+  659.25, 0, 587.33, 659.25, 783.99, 0, 659.25, 587.33,
+  523.25, 0, 587.33, 659.25, 783.99, 0, 880.00, 0,
+  783.99, 659.25, 587.33, 523.25
+];
+
+const OPENING_BASS_80 = [
+  // 0~5s: 부드러운 서브 베이스
+  164.81, 0, 0, 0, 164.81, 0, 0, 0,
+  146.83, 0, 0, 0, 146.83, 0, 0, 0,
+  130.81, 0, 0, 0,
+  // 5~10s: 그루브 시작
+  196.00, 0, 0, 196.00, 220.00, 0, 0, 196.00,
+  130.81, 0, 0, 130.81, 164.81, 0, 0, 164.81,
+  174.61, 0, 196.00, 220.00,
+  // 10~15s: 힘찬 베이스라인
+  130.81, 0, 130.81, 0, 196.00, 0, 196.00, 0,
+  220.00, 0, 220.00, 0, 164.81, 0, 164.81, 0,
+  174.61, 0, 196.00, 220.00,
+  // 15~20s: 클라이맥스 베이스
+  130.81, 0, 146.83, 0, 196.00, 0, 164.81, 0,
+  130.81, 0, 146.83, 164.81, 196.00, 0, 261.63, 0,
+  196.00, 0, 130.81, 0
+];
+
+function playOpeningDrumHit(step) {
+  if (!bgmEnabled || !audioCtx || step < 20) return; // 첫 5초는 드럼 없는 감성 인트로
+  try {
+    const now = audioCtx.currentTime;
+    // Kick on even beats
+    if (step % 4 === 0 || (step >= 40 && step % 4 === 2)) {
+      const kickOsc = audioCtx.createOscillator();
+      const kickGain = audioCtx.createGain();
+      kickOsc.type = 'sine';
+      kickOsc.frequency.setValueAtTime(125, now);
+      kickOsc.frequency.exponentialRampToValueAtTime(38, now + 0.12);
+      kickGain.gain.setValueAtTime(0.065, now);
+      kickGain.gain.exponentialRampToValueAtTime(0.001, now + 0.13);
+      kickOsc.connect(kickGain);
+      kickGain.connect(audioCtx.destination);
+      kickOsc.start(now);
+      kickOsc.stop(now + 0.14);
+    }
+    // Soft lo-fi snare/clap on step % 8 === 4
+    if (step % 8 === 4) {
+      const bufferSize = Math.floor(audioCtx.sampleRate * 0.07);
+      const noiseBuffer = audioCtx.createBuffer(1, bufferSize, audioCtx.sampleRate);
+      const data = noiseBuffer.getChannelData(0);
+      for (let i = 0; i < bufferSize; i++) {
+        data[i] = (Math.random() * 2 - 1) * (1 - i / bufferSize);
+      }
+      const noise = audioCtx.createBufferSource();
+      noise.buffer = noiseBuffer;
+      const filter = audioCtx.createBiquadFilter();
+      filter.type = 'bandpass';
+      filter.frequency.setValueAtTime(1350, now);
+      const nGain = audioCtx.createGain();
+      nGain.gain.setValueAtTime(0.025, now);
+      nGain.gain.exponentialRampToValueAtTime(0.001, now + 0.07);
+      noise.connect(filter);
+      filter.connect(nGain);
+      nGain.connect(audioCtx.destination);
+      noise.start(now);
+    }
+  } catch (e) {}
+}
+
+function startOpeningTune(resetPos = false) {
+  stopOpeningTune();
+  if (!bgmEnabled) return;
+  ensureAudio();
+  if (resetPos) {
+    openingStepIdx = 0;
+    openingElapsedSec = 0;
+  }
+  openingBgmTimer = setInterval(() => {
+    if (!bgmEnabled || !introActive) {
+      stopOpeningTune();
+      return;
+    }
+    if (audioCtx && audioCtx.state === 'suspended') {
+      audioCtx.resume();
+    }
+    const idx = openingStepIdx % OPENING_MELODY_80.length;
+    const leadFreq = OPENING_MELODY_80[idx];
+    const bassFreq = OPENING_BASS_80[idx];
+
+    if (leadFreq > 0) {
+      playTone(leadFreq, 0.34, 'triangle', 0.042);
+      // Soft octave harmonic shimmer in second half (10s~20s)
+      if (idx >= 40) {
+        playTone(leadFreq * 2, 0.18, 'sine', 0.015);
+      }
+    }
+    if (bassFreq > 0) {
+      playTone(bassFreq, 0.36, 'sine', 0.045);
+    }
+    playOpeningDrumHit(idx);
+
+    openingStepIdx++;
+    openingElapsedSec += 0.25;
+    if (openingElapsedSec >= OPENING_LOOP_SEC) {
+      openingElapsedSec = 0;
+    }
+  }, 250);
+}
+
+function stopOpeningTune() {
+  if (openingBgmTimer) {
+    clearInterval(openingBgmTimer);
+    openingBgmTimer = null;
+  }
+}
+
 function startBgmLoop() {
   stopBgmLoop();
   if (!bgmEnabled) return;
@@ -102,9 +239,14 @@ function toggleBgm() {
 
   if (bgmEnabled) {
     ensureAudio();
-    startBgmLoop();
+    if (introActive) {
+      startOpeningTune(false);
+    } else {
+      startBgmLoop();
+    }
     showToast('🎵 배경음악이 켜졌습니다');
   } else {
+    stopOpeningTune();
     stopBgmLoop();
     showToast('🔇 배경음악이 꺼졌습니다');
   }

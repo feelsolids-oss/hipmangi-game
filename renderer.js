@@ -66,15 +66,19 @@ function handleIntroTap() {
   ensureAudio();
   if (introStep < 4) {
     introStep++;
-    playTone(480 + introStep * 70, 0.09, 'triangle', 0.06);
+    if (bgmEnabled && !openingBgmTimer) {
+      startOpeningTune(false);
+    }
+    playTone(480 + introStep * 70, 0.09, 'triangle', 0.055);
     if (introStep === 4) {
       introComicSeen = true;
       saveGameData(false);
-      playTone(659.3, 0.16, 'triangle', 0.07);
+      playTone(659.3, 0.16, 'triangle', 0.065);
     }
     syncIntroUI();
   } else {
-    // Enter the Game from Main Title Poster!
+    // Enter the Game from Main Title Poster -> fade out 20s opening tune & start main BGM!
+    stopOpeningTune();
     introActive = false;
     introComicSeen = true;
     playTone(523.2, 0.1, 'triangle', 0.07);
@@ -91,6 +95,9 @@ function skipToIntroTitle() {
   ensureAudio();
   introComicSeen = true;
   introStep = 4;
+  if (bgmEnabled && !openingBgmTimer) {
+    startOpeningTune(false);
+  }
   playTone(587.3, 0.12, 'triangle', 0.06);
   syncIntroUI();
   saveGameData(false);
@@ -100,6 +107,9 @@ function replayIntroComic() {
   ensureAudio();
   introActive = true;
   introStep = 0;
+  if (bgmEnabled) {
+    startOpeningTune(true);
+  }
   playTone(440, 0.1, 'triangle', 0.06);
   syncIntroUI();
   resizeCanvases();
