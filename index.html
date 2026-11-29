@@ -600,7 +600,7 @@
     </div>
 
     <!-- ==================== TOP HUD BAR ==================== -->
-    <div id="topBar" class="bg-[#121722] px-3 py-2 flex items-center justify-between border-b border-slate-800 gap-1.5 z-10">
+    <div id="topBar" class="bg-[#121722] px-2.5 py-2 flex flex-wrap items-center justify-between border-b border-slate-800 gap-1.5 z-10">
       <div id="stageText" class="text-xs sm:text-sm font-black text-amber-300 whitespace-nowrap">
         1층 - WAVE 1/4
       </div>
@@ -728,8 +728,11 @@
           <!-- Populated dynamically when companions are summoned -->
         </div>
 
-        <!-- 2 Equipped Ultimate Skill Slots + 🤖 AUTO Cast Toggle (Unlocks at Stage 5) -->
+        <!-- 2 Equipped Ultimate Skill Slots + 🤖 AUTO Cast Toggle + 🏠 Lobby Return -->
         <div class="flex items-center gap-1.5">
+          <button onclick="goToLobby()" class="px-2.5 py-2 rounded-xl text-[11px] font-black bg-emerald-600 hover:bg-emerald-500 text-white border border-emerald-300/70 shadow whitespace-nowrap transition cursor-pointer">
+            🏠 대기실
+          </button>
           <button id="autoSkillBtn" onclick="toggleAutoSkill()" class="px-2 py-2 rounded-xl text-[11px] font-black bg-slate-800 border border-slate-600 text-slate-400 whitespace-nowrap transition cursor-pointer">
             🔒 AUTO(5층)
           </button>
