@@ -5,6 +5,9 @@
  * ============================================================================
  */
 // ==================== 🍖 JINAN BLACK PORK BBQ & 🦝 GOLDEN CARROT THIEF LOGIC ====================
+let heroBubbleText = '';
+let heroBubbleTimer = 0;
+
 function getBbqCost() {
   if (bbqPartyCount === 0) return 0; // First Jinan Black Pork BBQ tasting is FREE!
   return Math.min(2500, 250 + (bbqPartyCount - 1) * 150);
@@ -729,6 +732,11 @@ function checkMonsterDeaths() {
     if (m.hp <= 0) {
       addFeverCharge(m.isBoss ? 25 : (m.type === 'goldenThief' ? 35 : 4.5));
       const earnedGold = Math.round(m.gold * getGoldMultiplier());
+      if (m.type !== 'goldenThief') {
+        heroBubbleText = HIPMANGI_KILL_BANTER_40[hipmangiBanterIdx % HIPMANGI_KILL_BANTER_40.length];
+        hipmangiBanterIdx++;
+        heroBubbleTimer = 2.8;
+      }
       gold += earnedGold;
       damageTexts.push({
         x: m.x,
@@ -1088,6 +1096,10 @@ function stepGameFrame(now) {
   }
   if (hero.roarTimer > 0) {
     hero.roarTimer -= rawDt;
+  }
+  if (heroBubbleTimer > 0) {
+    heroBubbleTimer = Math.max(0, heroBubbleTimer - rawDt);
+    if (heroBubbleTimer === 0) heroBubbleText = '';
   }
   if (hero.screenShake > 0) {
     hero.screenShake = Math.max(0, hero.screenShake - rawDt);
@@ -1797,7 +1809,45 @@ function stepGameFrame(now) {
 
     // Depth-sorted Entities (Hero, Active 30-Min Summoned Companions, Monsters, Stampede Herd & Hay Carts)
     const renderList = [
-      { y: hero.y, draw: () => drawHipmangi(bCtx, hero.x, hero.y, hero.animTime, 1.22, false) },
+      { y: hero.y, draw: () => {
+        drawHipmangi(bCtx, hero.x, hero.y, hero.animTime, 1.22, false);
+        if (heroBubbleText && heroBubbleTimer > 0) {
+          bCtx.save();
+          bCtx.font = '800 9.5px "Noto Sans KR", sans-serif';
+          const maxW = 245;
+          const words = heroBubbleText.split(' ');
+          const lines = [];
+          let cur = '';
+          for (const w of words) {
+            const test = cur ? `${cur} ${w}` : w;
+            if (bCtx.measureText(test).width > maxW && cur) {
+              lines.push(cur);
+              cur = w;
+            } else {
+              cur = test;
+            }
+          }
+          if (cur) lines.push(cur);
+          const padX = 8, padY = 5, lineH = 12;
+          const boxW = Math.min(260, Math.max(96, Math.max(...lines.map(l => bCtx.measureText(l).width)) + padX * 2));
+          const boxH = lines.length * lineH + padY * 2;
+          const bx = Math.max(8, Math.min(LOGICAL_WIDTH - boxW - 8, hero.x - 16));
+          const by = Math.max(26, hero.y - 78 - (lines.length - 1) * lineH);
+          bCtx.fillStyle = 'rgba(15, 23, 42, 0.92)';
+          bCtx.strokeStyle = '#fde047';
+          bCtx.lineWidth = 1.5;
+          bCtx.beginPath();
+          bCtx.roundRect(bx, by, boxW, boxH, 8);
+          bCtx.fill();
+          bCtx.stroke();
+          bCtx.fillStyle = '#fef08a';
+          bCtx.textAlign = 'left';
+          lines.forEach((ln, idx) => {
+            bCtx.fillText(ln, bx + padX, by + padY + 9 + idx * lineH);
+          });
+          bCtx.restore();
+        }
+      } },
       ...companions
         .filter(c => c.summonTimeLeft > 0)
         .map(c => ({
