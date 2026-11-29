@@ -1820,8 +1820,8 @@ function stepGameFrame(now) {
         drawHipmangi(bCtx, hero.x, hero.y, hero.animTime, 1.22, false);
         if (heroBubbleText && heroBubbleTimer > 0) {
           bCtx.save();
-          bCtx.font = '800 9.5px "Noto Sans KR", sans-serif';
-          const maxW = 245;
+          bCtx.font = '900 12.5px "Noto Sans KR", sans-serif';
+          const maxW = 315;
           const words = heroBubbleText.split(' ');
           const lines = [];
           let cur = '';
@@ -1835,22 +1835,22 @@ function stepGameFrame(now) {
             }
           }
           if (cur) lines.push(cur);
-          const padX = 8, padY = 5, lineH = 12;
-          const boxW = Math.min(260, Math.max(96, Math.max(...lines.map(l => bCtx.measureText(l).width)) + padX * 2));
+          const padX = 10, padY = 7, lineH = 15.5;
+          const boxW = Math.min(336, Math.max(120, Math.max(...lines.map(l => bCtx.measureText(l).width)) + padX * 2));
           const boxH = lines.length * lineH + padY * 2;
-          const bx = Math.max(8, Math.min(LOGICAL_WIDTH - boxW - 8, hero.x - 16));
-          const by = Math.max(26, hero.y - 78 - (lines.length - 1) * lineH);
-          bCtx.fillStyle = 'rgba(15, 23, 42, 0.92)';
+          const bx = Math.max(8, Math.min(LOGICAL_WIDTH - boxW - 8, hero.x - 18));
+          const by = Math.max(24, hero.y - 68 - lines.length * lineH);
+          bCtx.fillStyle = 'rgba(15, 23, 42, 0.94)';
           bCtx.strokeStyle = '#fde047';
-          bCtx.lineWidth = 1.5;
+          bCtx.lineWidth = 1.8;
           bCtx.beginPath();
-          bCtx.roundRect(bx, by, boxW, boxH, 8);
+          bCtx.roundRect(bx, by, boxW, boxH, 10);
           bCtx.fill();
           bCtx.stroke();
           bCtx.fillStyle = '#fef08a';
           bCtx.textAlign = 'left';
           lines.forEach((ln, idx) => {
-            bCtx.fillText(ln, bx + padX, by + padY + 9 + idx * lineH);
+            bCtx.fillText(ln, bx + padX, by + padY + 11.5 + idx * lineH);
           });
           bCtx.restore();
         }
