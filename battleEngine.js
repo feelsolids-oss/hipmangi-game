@@ -7,7 +7,9 @@
 // ==================== 🍖 JINAN BLACK PORK BBQ & 🦝 GOLDEN CARROT THIEF LOGIC ====================
 let heroBubbleText = '';
 let heroBubbleTimer = 0;
-const HERO_BUBBLE_INTERVAL_SEC = 10.0;
+const HERO_BUBBLE_SHOW_SEC = 10.0;
+const HERO_BUBBLE_GAP_SEC = 5.0;
+const HERO_BUBBLE_INTERVAL_SEC = HERO_BUBBLE_SHOW_SEC + HERO_BUBBLE_GAP_SEC;
 let heroBubbleCycleTimer = 0.8;
 
 function getBbqCost() {
@@ -1101,7 +1103,7 @@ function stepGameFrame(now) {
     if (typeof HIPMANGI_KILL_BANTER_40 !== 'undefined' && HIPMANGI_KILL_BANTER_40.length > 0) {
       heroBubbleText = HIPMANGI_KILL_BANTER_40[hipmangiBanterIdx % HIPMANGI_KILL_BANTER_40.length];
       hipmangiBanterIdx++;
-      heroBubbleTimer = HERO_BUBBLE_INTERVAL_SEC;
+      heroBubbleTimer = HERO_BUBBLE_SHOW_SEC;
     }
   }
   if (heroBubbleTimer > 0) {
@@ -1821,7 +1823,7 @@ function stepGameFrame(now) {
         if (heroBubbleText && heroBubbleTimer > 0) {
           bCtx.save();
           bCtx.font = '900 12.5px "Noto Sans KR", sans-serif';
-          const maxW = 315;
+          const maxW = 325;
           const words = heroBubbleText.split(' ');
           const lines = [];
           let cur = '';
@@ -1835,22 +1837,18 @@ function stepGameFrame(now) {
             }
           }
           if (cur) lines.push(cur);
-          const padX = 10, padY = 7, lineH = 15.5;
-          const boxW = Math.min(336, Math.max(120, Math.max(...lines.map(l => bCtx.measureText(l).width)) + padX * 2));
-          const boxH = lines.length * lineH + padY * 2;
-          const bx = Math.max(8, Math.min(LOGICAL_WIDTH - boxW - 8, hero.x - 18));
-          const by = Math.max(24, hero.y - 68 - lines.length * lineH);
-          bCtx.fillStyle = 'rgba(15, 23, 42, 0.94)';
-          bCtx.strokeStyle = '#fde047';
-          bCtx.lineWidth = 1.8;
-          bCtx.beginPath();
-          bCtx.roundRect(bx, by, boxW, boxH, 10);
-          bCtx.fill();
-          bCtx.stroke();
-          bCtx.fillStyle = '#fef08a';
+          const lineH = 16;
+          const boxW = Math.min(340, Math.max(120, Math.max(...lines.map(l => bCtx.measureText(l).width)) + 8));
+          const bx = Math.max(8, Math.min(LOGICAL_WIDTH - boxW - 8, hero.x - 16));
+          const by = Math.max(24, hero.y - 58 - lines.length * lineH);
           bCtx.textAlign = 'left';
           lines.forEach((ln, idx) => {
-            bCtx.fillText(ln, bx + padX, by + padY + 11.5 + idx * lineH);
+            const ty = by + 12 + idx * lineH;
+            bCtx.strokeStyle = 'rgba(9, 13, 22, 0.92)';
+            bCtx.lineWidth = 4;
+            bCtx.strokeText(ln, bx, ty);
+            bCtx.fillStyle = '#fef08a';
+            bCtx.fillText(ln, bx, ty);
           });
           bCtx.restore();
         }
