@@ -274,6 +274,12 @@ function loadGameData() {
           targetC.upgradeCost = savedC.upgradeCost || targetC.upgradeCost;
         }
       });
+      const activeLoaded = companions.filter(c => c.summonTimeLeft > 0).sort((a, b) => b.summonTimeLeft - a.summonTimeLeft);
+      if (activeLoaded.length > MAX_ACTIVE_COMPANIONS) {
+        activeLoaded.slice(MAX_ACTIVE_COMPANIONS).forEach(extra => {
+          extra.summonTimeLeft = 0;
+        });
+      }
     }
 
     hero.hp = getEffectiveMaxHp();

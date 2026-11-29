@@ -935,6 +935,11 @@ const artifacts = {
 
 // 4 Summonable Spirit/Guardian Companions (소환 시 기본 버프 즉시 적용 + 30분간 직접 공격!)
 const SUMMON_DURATION_SEC = 1800; // 30 minutes (30 * 60s)
+const MAX_ACTIVE_COMPANIONS = 5; // 최대 5마리 동시 출전 제한
+
+function getActiveCompanionsList() {
+  return companions.filter(c => c && c.summonTimeLeft > 0);
+}
 // ==================== 🐾 30 JINAN PETS (기존 4종 기본 유지 + 일자별 출석 13종 + 성과 달성 13종) ====================
 let loginDays = 1;
 let lastLoginDateStr = '';

@@ -3465,6 +3465,18 @@ function switchAgiteTab(tab) {
   renderAgiteTab(true);
 }
 
+function dismissCompanion(cId) {
+  const comp = companions.find(c => c.id === cId);
+  if (!comp || comp.summonTimeLeft <= 0) return;
+  comp.summonTimeLeft = 0;
+  hero.hp = Math.min(hero.hp, getEffectiveMaxHp());
+  playTone(340, 0.09, 'sine', 0.05);
+  showToast(`↩️ [${comp.shortName}] 출전 해제 (대기 복귀)`);
+  updateUI();
+  renderAgiteTab(true);
+  saveGameData(true);
+}
+
 function summonCompanion(cId) {
   const comp = companions.find(c => c.id === cId);
   if (!comp) return;
@@ -3482,8 +3494,21 @@ function summonCompanion(cId) {
     return;
   }
 
-  gold -= fee;
+  // Enforce MAX_ACTIVE_COMPANIONS = 5: if already 5 active and this one isn't active yet, retire the one with least time left
   const wasActive = comp.summonTimeLeft > 0;
+  let retiredComp = null;
+  if (!wasActive) {
+    const activeList = getActiveCompanionsList();
+    if (activeList.length >= MAX_ACTIVE_COMPANIONS) {
+      activeList.sort((a, b) => a.summonTimeLeft - b.summonTimeLeft);
+      retiredComp = activeList[0];
+      if (retiredComp) {
+        retiredComp.summonTimeLeft = 0;
+      }
+    }
+  }
+
+  gold -= fee;
   comp.unlocked = true;
   comp.summonTimeLeft = SUMMON_DURATION_SEC; // Full 30:00 summon duration!
   comp.cd = 0.2;
@@ -3492,8 +3517,11 @@ function summonCompanion(cId) {
   playTone(660, 0.14, 'triangle', 0.07);
   setTimeout(() => playTone(880, 0.22, 'triangle', 0.08), 100);
 
-  if (!wasActive) {
-    showToast(`✨ [${comp.shortName}] 30분 소환 완료! 기본 버프 적용 & 직접 공격 개시!`);
+  if (retiredComp) {
+    showToast(`🔄 최대 ${MAX_ACTIVE_COMPANIONS}마리 출전! [${retiredComp.shortName}] 교대 ➔ [${comp.shortName}] 출격!`);
+    setRandomSpeech(`"최대 ${MAX_ACTIVE_COMPANIONS}마리 정예 출전! [${retiredComp.shortName}] 대신 [${comp.shortName}] 출격!"`);
+  } else if (!wasActive) {
+    showToast(`✨ [${comp.shortName}] 30분 소환 완료! (출전 ${getActiveCompanionsList().length}/${MAX_ACTIVE_COMPANIONS})`);
     setRandomSpeech(`"든든한 동료 [${comp.shortName}] 소환!! 30분 동안 기본 버프 받고 같이 공격하자!"`);
   } else {
     showToast(`⏳ [${comp.shortName}] 소환 시간 30:00 충전 완료!`);
@@ -3946,7 +3974,7 @@ function renderAgiteTab(rebuild = false) {
     box.innerHTML = `
       <div class="flex items-center justify-between px-1 mb-0.5">
         <span class="text-[11px] font-bold text-slate-300">🐾 진안 펫 <strong class="text-amber-300">${companions.length}종</strong> · 📅출석 ${loginDays}일차 · 해금 ${unlockedPetCount}/${companions.length}</span>
-        <span class="text-[11px] font-black text-emerald-300">출전중: ${activeCount}</span>
+        <span class="text-[11px] font-black text-emerald-300">출전중: ${activeCount}/${MAX_ACTIVE_COMPANIONS}</span>
       </div>
       ${companions.map(comp => {
         const condMet = isPetConditionMet(comp);
@@ -4006,6 +4034,13 @@ function renderAgiteTab(rebuild = false) {
                     : (isActive ? `⏳ 30분리필 💰${fee.toLocaleString()}` : `📣 30분소환 💰${fee.toLocaleString()}`)
                 }
               </button>
+              ${
+                isActive
+                  ? `<button onclick="dismissCompanion('${comp.id}')" class="px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-rose-950/80 text-rose-200 border border-rose-500/40 font-black text-[10px] min-w-[92px] whitespace-nowrap cursor-pointer">
+                      ↩️ 출전해제
+                    </button>`
+                  : ''
+              }
               ${
                 comp.unlocked
                   ? `<button data-comp-upg-btn="${comp.id}" onclick="upgradeCompanion('${comp.id}')" ${!canUpgrade ? 'disabled' : ''} class="game-btn-blue px-2.5 py-1 rounded-lg font-black text-[10px] min-w-[92px] whitespace-nowrap">
