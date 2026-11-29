@@ -1,0 +1,1123 @@
+/**
+ * ============================================================================
+ * [파일 2/5] gameData.js
+ * 역할: 오디오 신디사이저, 게임 전역 상태, 진안 명물도감, 아지트 부동산, 무기/코스튬/필살기/동료 데이터 및 배율 계산
+ * ============================================================================
+ */
+// Polyfill for ctx.roundRect on older mobile WebViews / browsers
+if (typeof CanvasRenderingContext2D !== 'undefined' && !CanvasRenderingContext2D.prototype.roundRect) {
+  CanvasRenderingContext2D.prototype.roundRect = function (x, y, w, h, r) {
+    const radius = Math.min(typeof r === 'number' ? r : 0, Math.abs(w) / 2, Math.abs(h) / 2);
+    this.moveTo(x + radius, y);
+    this.arcTo(x + w, y, x + w, y + h, radius);
+    this.arcTo(x + w, y + h, x, y + h, radius);
+    this.arcTo(x, y + h, x, y, radius);
+    this.arcTo(x, y, x + w, y, radius);
+    this.closePath();
+    return this;
+  };
+}
+
+/**
+ * ============================================================================
+ * 1. WEB AUDIO SYNTHESIZER (No External Audio Assets Needed)
+ * ============================================================================
+ */
+let audioCtx = null;
+let bgmEnabled = true;
+let bgmTimer = null;
+const melody = [261.6, 329.6, 392.0, 523.2, 392.0, 329.6, 293.7, 349.2, 440.0, 392.0, 329.6, 293.7];
+const feverMelody = [523.2, 659.3, 784.0, 1046.5, 784.0, 659.3, 587.3, 698.5, 880.0, 1046.5, 880.0, 784.0];
+let noteIdx = 0;
+let bgmSubTick = 0;
+
+function ensureAudio() {
+  try {
+    if (!audioCtx) {
+      audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+    }
+    if (audioCtx.state === 'suspended') {
+      audioCtx.resume();
+    }
+  } catch (e) {
+    console.warn('Web Audio API not supported:', e);
+  }
+}
+
+function playTone(freq, dur, type = 'triangle', vol = 0.05) {
+  if (!bgmEnabled || !audioCtx) return;
+  try {
+    const osc = audioCtx.createOscillator();
+    const gain = audioCtx.createGain();
+    osc.type = type;
+    osc.frequency.setValueAtTime(freq, audioCtx.currentTime);
+    gain.gain.setValueAtTime(vol, audioCtx.currentTime);
+    gain.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + dur);
+    osc.connect(gain);
+    gain.connect(audioCtx.destination);
+    osc.start();
+    osc.stop(audioCtx.currentTime + dur);
+  } catch (e) {
+    // Ignore audio scheduling errors
+  }
+}
+
+function startBgmLoop() {
+  stopBgmLoop();
+  if (!bgmEnabled) return;
+  ensureAudio();
+  bgmTimer = setInterval(() => {
+    if (!bgmEnabled) return;
+    bgmSubTick++;
+    if (isFeverTime && gameState === 'PLAYING') {
+      const fNote = feverMelody[noteIdx % feverMelody.length];
+      playTone(fNote, 0.14, 'sawtooth', 0.045);
+      if (noteIdx % 2 === 0) playTone(fNote / 2, 0.12, 'triangle', 0.05);
+      noteIdx++;
+    } else if (bgmSubTick % 2 === 0) {
+      const baseNote = melody[noteIdx % melody.length];
+      const vol = gameState === 'PLAYING' ? 0.04 : 0.025;
+      playTone(baseNote, 0.22, 'triangle', vol);
+      if (noteIdx % 2 === 0) {
+        playTone(baseNote / 2, 0.2, 'sine', vol);
+      }
+      noteIdx++;
+    }
+  }, 120);
+}
+
+function stopBgmLoop() {
+  if (bgmTimer) {
+    clearInterval(bgmTimer);
+    bgmTimer = null;
+  }
+}
+
+function toggleBgm() {
+  bgmEnabled = !bgmEnabled;
+  const lobbyBtn = document.getElementById('lobbyBgmBtn');
+  const topBtn = document.getElementById('topBgmBtn');
+  if (lobbyBtn) lobbyBtn.style.opacity = bgmEnabled ? '1' : '0.45';
+  if (topBtn) topBtn.style.opacity = bgmEnabled ? '1' : '0.4';
+
+  if (bgmEnabled) {
+    ensureAudio();
+    startBgmLoop();
+    showToast('🎵 배경음악이 켜졌습니다');
+  } else {
+    stopBgmLoop();
+    showToast('🔇 배경음악이 꺼졌습니다');
+  }
+}
+
+/**
+ * ============================================================================
+ * 2. CORE GAME STATE & PROGRESSION DATA
+ * ============================================================================
+ */
+const LOGICAL_WIDTH = 460;
+const LOGICAL_HEIGHT = 320;
+const SAVE_STORAGE_KEY = 'hipmangi_adventure_save_v1';
+
+let gameState = 'LOBBY';
+let selectedStartStage = 1;
+let gameSpeed = 1;
+let gold = 50;
+let keys = 0;
+let stage = 1;
+let maxStage = 1;
+let wave = 1;
+const maxWaves = 4;
+let baseMonstersPerWave = 6;
+let bossScaleMultiplier = 3.0;
+let bgScrollX = 0;
+
+// DJ Fever Time State
+const FEVER_DURATION = 12.0;
+let isFeverTime = false;
+let feverGauge = 0;
+let feverTimeLeft = 0;
+
+// 3️⃣ Surprise Golden Carrot Thief & Rooftop Jinan Black Pork BBQ Buff State
+const BBQ_DURATION_SEC = 600; // 10 minutes per BBQ feast
+let bbqBuffTimeLeft = 0;
+let bbqPartyCount = 0;
+let thiefSpawnTimer = 18.0; // First surprise thief appears ~18s into adventure!
+
+// Jinan Specialty Raid Dungeon State (천년 홍삼 골렘)
+const RAID_DURATION = 30.0;
+const MAX_DUNGEON_TICKETS = 3;
+let isDungeonRaid = false;
+let raidTimeLeft = 0;
+let raidLevel = 1;
+let dungeonTickets = 3;
+let ticketRegenTimer = 60.0;
+let ginsengPowerLv = 0;
+let raidReturnState = 'LOBBY';
+
+// UI & Save Timers
+let currentAgiteTab = 'quest';
+let rebirthConfirmPending = false;
+let toastTimeout = null;
+let autoSaveTimer = 5.0;
+let pendingOfflineGold = 0;
+
+// ==================== 🎬 KIM BONG-SIK STYLE INTRO COMIC & TITLE SPLASH STATE ====================
+let introActive = true;
+let introComicSeen = false;
+let introStep = 0; // 0~3: 4-Cut Prologue Webtoon, 4: Main Title Splash Screen
+const INTRO_CUTS = [
+  {
+    tag: '제1화 · 서울 오디션 낙방과 밀린 월세',
+    text: '"힙합 스타가 될 줄 알았는데... 오디션은 떨어지고 월세 독촉장만 날아오네... 내 청춘 히이잉ㅠ"'
+  },
+  {
+    tag: '제2화 · 당근 한 보따리 들고 내려온 진안 옥탑방',
+    text: '"결국 마지막 비상금 털어 내려온 전북 진안의 작은 옥탑방! 생당근 씹으며 눈물 삼킨다..."'
+  },
+  {
+    tag: '제3화 · 마이산 탑사의 빛과 수호 정령들!',
+    text: '"그때! 마이산 돌탑에서 황금빛이 터지더니 호랑이 효비·방울이·타비가 전설의 당근 마이크를 건넸다!"'
+  },
+  {
+    tag: '제4화 · 목표는 용담호 골든 펜트하우스!!',
+    text: '"좋아 결심했어! 알바 뛰고 던전 쓸어서 옥탑방 탈출하고 진안 최고 부자 당나귀가 되는 거야! Yo!"'
+  }
+];
+
+// ==================== 📖 JINAN SPECIALTY CODEX (3층 해금) & 🤖 ULTIMATE SKILL AUTO-CAST (5층 해금) ====================
+const CODEX_UNLOCK_STAGE = 3;      // 3층 도달 시 [진안 명물도감] 자동 오픈!
+const AUTO_SKILL_UNLOCK_STAGE = 5; // 5층 도달 시 [필살기 AUTO 시전] 자동 오픈!
+let autoSkillUnlocked = false;
+let autoSkillEnabled = false;
+let claimedCodexIds = [];
+let equippedTitle = '';
+
+const JINAN_CODEX = [
+  {
+    id: 'maisanWishStone',
+    icon: '⛰️',
+    name: '마이산 천지탑 소원돌',
+    titleName: '탑사 소원성취',
+    lore: '비바람에도 흔들리지 않는 마이산 탑사의 신비한 소원돌입니다.',
+    condLabel: '최고 3층 도달',
+    keyReward: 2,
+    atkPct: 0.10,
+    hpPct: 0,
+    goldPct: 0,
+    spdAdd: 0,
+    bonusLabel: '영구 공격력 +10%',
+    check: () => Math.max(stage, maxStage) >= 3
+  },
+  {
+    id: 'highlandCarrot',
+    icon: '🥕',
+    name: '진안 고랭지 황금 당근',
+    titleName: '당근 소믈리에',
+    lore: '일교차 큰 진안 고원에서 자라 아삭함과 당도가 일품인 특등급 당근!',
+    condLabel: '기본 공격력 강화 Lv.5 달성',
+    keyReward: 2,
+    atkPct: 0.15,
+    hpPct: 0,
+    goldPct: 0,
+    spdAdd: 0,
+    bonusLabel: '영구 공격력 +15%',
+    check: () => upgrades.atk.lv >= 5
+  },
+  {
+    id: 'unilamSpring',
+    icon: '🏞️',
+    name: '운일암반일암 구름옥수',
+    titleName: '구름계곡 유랑자',
+    lore: '기암괴석 사이를 흐르는 운일암반일암의 맑고 시원한 옥수입니다.',
+    condLabel: '최고 8층 도달',
+    keyReward: 3,
+    atkPct: 0,
+    hpPct: 0.20,
+    goldPct: 0,
+    spdAdd: 0,
+    bonusLabel: '영구 최대체력 +20%',
+    check: () => Math.max(stage, maxStage) >= 8
+  },
+  {
+    id: 'blackPork',
+    icon: '🍖',
+    name: '진안 고원 명품 흑돼지',
+    titleName: '흑돼지 미식가',
+    lore: '고원 지대에서 건강하게 자라 쫄깃하고 육즙 가득한 진안 별미!',
+    condLabel: '옥탑방 흑돼지 바비큐 1회 이상 시식',
+    keyReward: 2,
+    atkPct: 0,
+    hpPct: 0,
+    goldPct: 0.20,
+    spdAdd: 0,
+    bonusLabel: '영구 골드획득 +20%',
+    check: () => bbqPartyCount >= 1 || bbqBuffTimeLeft > 0
+  },
+  {
+    id: 'millenniumGinseng',
+    icon: '🧧',
+    name: '진안 천년 홍삼정',
+    titleName: '홍삼 원기왕',
+    lore: '대한민국 유일 홍삼특구 진안의 진한 사포닌 원기가 응축된 명물!',
+    condLabel: '특산물 던전 홍삼 원기 Lv.1 달성',
+    keyReward: 3,
+    atkPct: 0.15,
+    hpPct: 0.15,
+    goldPct: 0,
+    spdAdd: 0,
+    bonusLabel: '영구 공격력 +15% · 체력 +15%',
+    check: () => ginsengPowerLv >= 1
+  },
+  {
+    id: 'guardianTotem',
+    icon: '🧚',
+    name: '진안 사방 수호신령패',
+    titleName: '정령의 벗',
+    lore: '효비·방울이·타비 등 진안의 정령들과 깊은 우정을 나눈 증표입니다.',
+    condLabel: '정령·동료 2명 이상 소환 해금',
+    keyReward: 3,
+    atkPct: 0,
+    hpPct: 0,
+    goldPct: 0.25,
+    spdAdd: 0,
+    bonusLabel: '영구 골드획득 +25%',
+    check: () => companions.filter(c => c.unlocked).length >= 2
+  },
+  {
+    id: 'yongdamOrb',
+    icon: '🌅',
+    name: '용담호 황금 윤슬보주',
+    titleName: '용담호 지배자',
+    lore: '용담호의 붉은 노을빛 물결이 보석처럼 굳어 탄생한 영험한 보주!',
+    condLabel: '최고 20층 도달',
+    keyReward: 5,
+    atkPct: 0.30,
+    hpPct: 0,
+    goldPct: 0,
+    spdAdd: 0,
+    bonusLabel: '영구 공격력 +30%',
+    check: () => Math.max(stage, maxStage) >= 20
+  },
+  {
+    id: 'specialtyBean',
+    icon: '☕',
+    name: '마이산 고원 스페셜티 원두',
+    titleName: '진안의 수호자',
+    lore: '수호자 브루가 직접 로스팅한 진안 고원 최상급 크레마 원두입니다.',
+    condLabel: '최고 51층 도달 (수호자 브루 해금)',
+    keyReward: 8,
+    atkPct: 0.40,
+    hpPct: 0,
+    goldPct: 0,
+    spdAdd: 0.25,
+    bonusLabel: '영구 공격력 +40% · 공속 +0.25/s',
+    check: () => Math.max(stage, maxStage) >= 51
+  }
+];
+
+function getCodexBuffTotals() {
+  let atkPct = 0, hpPct = 0, goldPct = 0, spdAdd = 0;
+  JINAN_CODEX.forEach(item => {
+    if (claimedCodexIds.includes(item.id)) {
+      atkPct += item.atkPct;
+      hpPct += item.hpPct;
+      goldPct += item.goldPct;
+      spdAdd += item.spdAdd;
+    }
+  });
+  return { atkPct, hpPct, goldPct, spdAdd };
+}
+
+function hasClaimableCodexReward() {
+  if (Math.max(stage, maxStage) < CODEX_UNLOCK_STAGE) return false;
+  return JINAN_CODEX.some(item => !claimedCodexIds.includes(item.id) && item.check());
+}
+
+function checkProgressionUnlocks(silent = false) {
+  const highest = Math.max(stage, maxStage);
+  if (!autoSkillUnlocked && highest >= AUTO_SKILL_UNLOCK_STAGE) {
+    autoSkillUnlocked = true;
+    autoSkillEnabled = true; // Auto-enable upon first unlock for instant gratification!
+    if (!silent) {
+      ensureAudio();
+      playTone(587.3, 0.1, 'triangle', 0.07);
+      setTimeout(() => playTone(880.0, 0.22, 'triangle', 0.08), 100);
+      showToast('🤖 5층 돌파!! [필살기 AUTO 자동 시전] 기능이 해금되어 켜졌습니다!');
+      setRandomSpeech('"오오!! 5층 돌파 기념 [필살기 AUTO] 오픈! 이제 필살기도 알아서 척척 나간다~🤖"');
+    }
+  }
+}
+
+// ==================== 🏠 AGITE REAL ESTATE / MOVING SYSTEM (아지트 이사·승급 5단계) ====================
+let unlockedHomeTier = 0;   // Highest unlocked residence index (0 ~ 4) - permanent across Rebirths!
+let displayedHomeTier = 0;  // Currently displayed residence theme in Agite Lobby
+const AGITE_HOMES = [
+  {
+    tier: 0,
+    id: 'rooftop',
+    icon: '⛺',
+    name: '정겨운 옥탑방 캠프',
+    shortName: 'Lv.1 옥탑방 캠프',
+    reqStage: 1,
+    goldCost: 0,
+    keyCost: 0,
+    atkBonus: 0,
+    hpBonus: 0,
+    goldBonus: 0,
+    questSpdBonus: 0,
+    desc: '힙망이의 꿈이 시작된 정겨운 옥탑방! 줄조명과 모닥불 낭만이 살아있습니다.',
+    quote: '"비록 옥탑방이지만 별빛만큼은 펜트하우스급이지! 히이잉~"'
+  },
+  {
+    tier: 1,
+    id: 'glamping',
+    icon: '🏕️',
+    name: '운일암반일암 계곡 글램핑장',
+    shortName: 'Lv.2 계곡 글램핑',
+    reqStage: 5,
+    goldCost: 1500,
+    keyCost: 0,
+    atkBonus: 0.15,
+    hpBonus: 0.15,
+    goldBonus: 0.25,
+    questSpdBonus: 0.15,
+    desc: '운일암반일암 청정 계곡물 소리와 감성 인디언 텐트가 어우러진 힐링 캠프!',
+    quote: '"옥탑방 탈출 성공!! 운일암반일암 계곡 글램핑장 공기 최고다~🏕️"'
+  },
+  {
+    tier: 2,
+    id: 'hanok',
+    icon: '🏯',
+    name: '마이산 명당 한옥별장',
+    shortName: 'Lv.3 마이산 한옥별장',
+    reqStage: 12,
+    goldCost: 6000,
+    keyCost: 2,
+    atkBonus: 0.40,
+    hpBonus: 0.35,
+    goldBonus: 0.55,
+    questSpdBonus: 0.28,
+    desc: '마이산 쌍봉이 한눈에 보이는 기와 처마와 청사초롱 대청마루 명당 별장!',
+    quote: '"드디어 내 집 마련! 마이산 기운 받은 한옥 대청마루에서 힙합 한 곡~🏯"'
+  },
+  {
+    tier: 3,
+    id: 'spaVilla',
+    icon: '♨️',
+    name: '진안 고원 홍삼 스파 풀빌라',
+    shortName: 'Lv.4 홍삼 스파빌라',
+    reqStage: 25,
+    goldCost: 22000,
+    keyCost: 5,
+    atkBonus: 0.85,
+    hpBonus: 0.75,
+    goldBonus: 0.95,
+    questSpdBonus: 0.45,
+    desc: '뜨끈한 천년 홍삼 노천탕과 대나무 정원이 딸린 프라이빗 럭셔리 풀빌라!',
+    quote: '"퇴근 후 노천 홍삼 스파에 발 담그니까 피로가 싹 풀린다~♨️"'
+  },
+  {
+    tier: 4,
+    id: 'penthouse',
+    icon: '🏙️',
+    name: '용담호 레이크뷰 골든 펜트하우스',
+    shortName: 'Lv.5 용담호 펜트하우스',
+    reqStage: 40,
+    goldCost: 80000,
+    keyCost: 12,
+    atkBonus: 1.60,
+    hpBonus: 1.30,
+    goldBonus: 1.60,
+    questSpdBonus: 0.65,
+    desc: '용담호 파노라마 야경 통유리와 황금 샹들리에가 빛나는 진안 최고급 펜트하우스!',
+    quote: '"옥탑방 당나귀에서 용담호 펜트하우스 오너 등극!! 인생 역전 히이잉~🥂"'
+  }
+];
+
+function getActiveHomeStats() {
+  return AGITE_HOMES[Math.max(0, Math.min(AGITE_HOMES.length - 1, unlockedHomeTier))];
+}
+
+// ==================== 1️⃣ WEAPON GACHA & MERGE FORGE STATE (무기 뽑기·합성 대장간) ====================
+let equippedWeapon = 'carrotBasic';
+const WEAPON_ORDER = [
+  'carrotBasic',
+  'carrotMic',
+  'horseshoeBoomerang',
+  'ginsengNunchaku',
+  'yongdamSpeaker',
+  'maisanSword'
+];
+const WEAPONS = {
+  carrotBasic: {
+    id: 'carrotBasic',
+    tier: 0,
+    grade: 'C · 일반',
+    gradeCls: 'bg-slate-700 text-slate-200',
+    icon: '🥕',
+    name: '유기농 생당근',
+    shortName: '생당근',
+    unlocked: true,
+    count: 1,
+    passiveAtkPct: 0.0,
+    equipAtkBonus: 0.0,
+    critBonus: 0,
+    spdBonus: 0,
+    targetBonus: 0,
+    bulletDesc: '기본 아삭 당근 탄환 발사',
+    effectDesc: '기본 지급 무기 (3개 모으면 당근 마이크로 합성!)'
+  },
+  carrotMic: {
+    id: 'carrotMic',
+    tier: 1,
+    grade: 'B · 고급',
+    gradeCls: 'bg-emerald-600/40 text-emerald-200 border border-emerald-400/40',
+    icon: '🎤',
+    name: '힙합 당근 마이크',
+    shortName: '당근 마이크',
+    unlocked: false,
+    count: 0,
+    passiveAtkPct: 0.15,
+    equipAtkBonus: 0.25,
+    critBonus: 0,
+    spdBonus: 0.15,
+    targetBonus: 0,
+    bulletDesc: '네온 힙합 음표(♪) 비트 탄환 발사',
+    effectDesc: '보유 공+15% · 장착 공+25%, 공속 +0.15/s'
+  },
+  horseshoeBoomerang: {
+    id: 'horseshoeBoomerang',
+    tier: 2,
+    grade: 'A · 희귀',
+    gradeCls: 'bg-sky-600/40 text-sky-200 border border-sky-400/40',
+    icon: '🪃',
+    name: '강철 편자 부메랑',
+    shortName: '편자 부메랑',
+    unlocked: false,
+    count: 0,
+    passiveAtkPct: 0.30,
+    equipAtkBonus: 0.55,
+    critBonus: 0.12,
+    spdBonus: 0,
+    targetBonus: 0,
+    bulletDesc: '고속 회전하는 강철 편자 부메랑 발사',
+    effectDesc: '보유 공+30% · 장착 공+55%, 치명타율 +12%'
+  },
+  ginsengNunchaku: {
+    id: 'ginsengNunchaku',
+    tier: 3,
+    grade: 'S · 영웅',
+    gradeCls: 'bg-purple-600/45 text-purple-200 border border-purple-400/50',
+    icon: '🧧',
+    name: '진안 홍삼 쌍절곤',
+    shortName: '홍삼 쌍절곤',
+    unlocked: false,
+    count: 0,
+    passiveAtkPct: 0.60,
+    equipAtkBonus: 1.10,
+    critBonus: 0.10,
+    spdBonus: 0.35,
+    targetBonus: 0,
+    bulletDesc: '붉은 사포닌 화염 쌍절곤 회전타 발사',
+    effectDesc: '보유 공+60% · 장착 공+110%, 공속 +0.35/s, 치명 +10%'
+  },
+  yongdamSpeaker: {
+    id: 'yongdamSpeaker',
+    tier: 4,
+    grade: 'SS · 전설',
+    gradeCls: 'bg-amber-500/35 text-amber-200 border border-amber-400/60',
+    icon: '🔊',
+    name: '용담호 골든 붐캐논',
+    shortName: '골든 붐캐논',
+    unlocked: false,
+    count: 0,
+    passiveAtkPct: 1.10,
+    equipAtkBonus: 2.10,
+    critBonus: 0.15,
+    spdBonus: 0.25,
+    targetBonus: 1,
+    bulletDesc: '황금 중저음 베이스 음파 링 발사',
+    effectDesc: '보유 공+110% · 장착 공+210%, 동시타겟 +1마리!'
+  },
+  maisanSword: {
+    id: 'maisanSword',
+    tier: 5,
+    grade: 'SSS · 신화',
+    gradeCls: 'bg-rose-600/45 text-amber-200 border border-amber-300',
+    icon: '🗡️',
+    name: '마이산 천지 청광검',
+    shortName: '천지 청광검',
+    unlocked: false,
+    count: 0,
+    passiveAtkPct: 2.00,
+    equipAtkBonus: 3.80,
+    critBonus: 0.25,
+    spdBonus: 0.50,
+    targetBonus: 1,
+    bulletDesc: '마이산의 영기가 깃든 초승달 청광 검기 발사!',
+    effectDesc: '보유 공+200% · 장착 공+380%, 치명 +25%, 공속 +0.5, 타겟 +1'
+  }
+};
+
+// ==================== 1️⃣ HIPMANGI COSTUME WARDROBE STATE (보유 효과 영구 중첩 & 외형 변경) ====================
+let equippedCostume = 'default';
+const COSTUME_ORDER = ['default', 'goldHipHop', 'ginsengPadding', 'maisanDosa', 'baristaKing'];
+const COSTUMES = {
+  default: {
+    id: 'default',
+    icon: '🧢',
+    name: '오리지널 데님 힙망이',
+    shortName: '데님 오리지널',
+    owned: true,
+    currency: 'gold',
+    cost: 0,
+    bonusDesc: '기본 복장 · 자유로운 옥탑방 힙합 스피릿',
+    quote: '"역시 청재킷에 빨간 스냅백이 내 시그니처지! Yo!"',
+    capMain: '#c2463f',
+    capDark: '#9e332d',
+    jacketMain: '#4f6e8c',
+    jacketSub: '#3b5570',
+    sleeveColor: '#587898',
+    shirtColor: '#ece7d8',
+    shoeColor: '#f2eee3'
+  },
+  goldHipHop: {
+    id: 'goldHipHop',
+    icon: '🕶️',
+    name: '블링블링 황금 스냅백',
+    shortName: '황금 스냅백',
+    owned: false,
+    currency: 'gold',
+    cost: 800,
+    bonusDesc: '보유 효과: 모든 골드 획득량 +30% 영구 증가',
+    quote: '"블링블링 24K 황금 스냅백에 선글라스 장착! 스웨그 폭발~"',
+    capMain: '#facc15',
+    capDark: '#ca8a04',
+    jacketMain: '#1e293b',
+    jacketSub: '#0f172a',
+    sleeveColor: '#334155',
+    shirtColor: '#fef08a',
+    shoeColor: '#fde047'
+  },
+  ginsengPadding: {
+    id: 'ginsengPadding',
+    icon: '🧥',
+    name: '진안 특산 홍삼 패딩',
+    shortName: '홍삼 대장패딩',
+    owned: false,
+    currency: 'gold',
+    cost: 2400,
+    bonusDesc: '보유 효과: 최대 체력 +40% & 공격력 +20% 영구 증가',
+    quote: '"진안 고원 칼바람도 끄떡없는 뜨끈뜨끈 홍삼 대장패딩!"',
+    capMain: '#dc2626',
+    capDark: '#991b1b',
+    jacketMain: '#b91c1c',
+    jacketSub: '#7f1d1d',
+    sleeveColor: '#dc2626',
+    shirtColor: '#fee2e2',
+    shoeColor: '#fca5a5'
+  },
+  maisanDosa: {
+    id: 'maisanDosa',
+    icon: '🎩',
+    name: '마이산 신비 도사 도포',
+    shortName: '마이산 도사복',
+    owned: false,
+    currency: 'key',
+    cost: 4,
+    bonusDesc: '보유 효과: 모든 공격력 +45% 영구 증가',
+    quote: '"마이산 천지탑의 영험한 기운이 도포 자락에 깃들었다네~"',
+    capMain: '#1e293b',
+    capDark: '#0f172a',
+    jacketMain: '#0ea5e9',
+    jacketSub: '#0369a1',
+    sleeveColor: '#38bdf8',
+    shirtColor: '#f0f9ff',
+    shoeColor: '#bae6fd'
+  },
+  baristaKing: {
+    id: 'baristaKing',
+    icon: '☕',
+    name: '진안 고원 힙합 바리스타',
+    shortName: '힙합 바리스타',
+    owned: false,
+    currency: 'key',
+    cost: 7,
+    bonusDesc: '보유 효과: 공격속도 +0.4회/초 & 공격력 +50% 영구 증가',
+    quote: '"수호자 브루랑 커플룩! 샷 추가한 에스프레소 비트 갑니다!"',
+    capMain: '#78350f',
+    capDark: '#451a03',
+    jacketMain: '#92400e',
+    jacketSub: '#451a03',
+    sleeveColor: '#34d399',
+    shirtColor: '#d1fae5',
+    shoeColor: '#d97706'
+  }
+};
+
+const JINAN_LANDMARKS = [
+  {
+    id: 'maisan',
+    shortTitle: '마이산 쌍봉',
+    badge: '⛰️ 진안 명소 · 마이산 쌍봉과 탑사',
+    borderCls: 'border-amber-400/50 text-amber-200'
+  },
+  {
+    id: 'unilam',
+    shortTitle: '운일암반일암',
+    badge: '🏞️ 진안 명소 · 운일암반일암 구름계곡',
+    borderCls: 'border-cyan-400/50 text-cyan-200'
+  },
+  {
+    id: 'yongdam',
+    shortTitle: '용담호 노을',
+    badge: '🌅 진안 명소 · 용담호 노을 물길',
+    borderCls: 'border-orange-400/50 text-orange-200'
+  }
+];
+
+function getJinanLandmark(stg) {
+  return JINAN_LANDMARKS[(Math.max(1, stg) - 1) % JINAN_LANDMARKS.length];
+}
+
+// Agite Interactive State & Speech Bubbles
+let agiteJump = 0;
+let speechTimer = 4.5;
+let agiteFloatingTexts = [];
+let agiteParticles = [];
+const BONGSIK_QUOTES = [
+  '"오늘도 당근값 벌러 출근해볼까... 히이잉~"',
+  '"마이산 돌탑 앞에서 소원 빌었더니 당근이 대풍년!"',
+  '"운일암반일암 계곡물에 발 담그고 힙합 듣고 싶다~"',
+  '"특산물 던전 천년 홍삼 골렘 잡으면 원기가 펄펄 끓어요!"',
+  '"알바 퀘스트 켜두면 가만히 있어도 돈이 벌려요!"',
+  '"막히면 환생해서 열쇠 챙기는 게 국룰이지!"',
+  '"옥탑방 월세 내려면 거대 퓨마라도 잡아야지..."',
+  '"음악은 나의 삶... 홍삼당근은 나의 힘! Yo! ♪"'
+];
+
+// Kim Bong-sik Style Auto-Progressing Part-Time Quests (알바 퀘스트)
+const quests = [
+  {
+    id: 'flyer',
+    icon: '🥕',
+    name: '유기농 당근 전단지 돌리기',
+    lv: 1,
+     unlocked: true,
+    duration: 1.8,
+    progress: 0,
+    baseReward: 8,
+    cost: 25
+  },
+  {
+    id: 'busking',
+    icon: '🎤',
+    name: '옥탑방 앞 힙합 버스킹',
+    lv: 0,
+    unlocked: false,
+    duration: 3.5,
+    progress: 0,
+    baseReward: 32,
+    cost: 120
+  },
+  {
+    id: 'delivery',
+    icon: '📦',
+    name: '새벽 건초 상하차 알바',
+    lv: 0,
+    unlocked: false,
+    duration: 6.0,
+    progress: 0,
+    baseReward: 95,
+    cost: 450
+  }
+];
+
+// Permanent Key Artifacts (보물/유물)
+const artifacts = {
+  boombox: {
+    id: 'boombox',
+    icon: '📻',
+    name: '전설의 골드 붐박스',
+    lv: 0,
+    keyCost: 2,
+    desc: '모든 공격력 +25% 영구 증가'
+  },
+  carrotGinseng: {
+    id: 'carrotGinseng',
+    icon: '🥕',
+    name: '천년 묵은 산삼당근',
+    lv: 0,
+    keyCost: 2,
+    desc: '힙망이 최대 체력 +30% 영구 증가'
+  },
+  luckyShoe: {
+    id: 'luckyShoe',
+    icon: '🪙',
+    name: '행운의 황금 편자',
+    lv: 0,
+    keyCost: 3,
+    desc: '몬스터 및 알바 골드 획득량 +25% 증가'
+  }
+};
+
+// 4 Summonable Spirit/Guardian Companions (소환 시 기본 버프 즉시 적용 + 30분간 직접 공격!)
+const SUMMON_DURATION_SEC = 1800; // 30 minutes (30 * 60s)
+const companions = [
+  {
+    id: 'hyobi',
+    icon: '🐯',
+    name: '효심깊은 호랑이정령 효비',
+    shortName: '호랑이 효비',
+    role: '기본 버프: 공격력 +25% · 30분간 화염 발톱 직접 공격 (강화 시 공·화력 상승)',
+    buffSummary: '공격력 +25%',
+    unlocked: false,
+    lv: 1,
+    summonTimeLeft: 0,
+    reqStage: 1,
+    summonCost: 100,
+    upgradeCost: 180,
+    atkInterval: 1.45,
+    cd: 0.4,
+    lunge: 0,
+    dmgMult: 1.15,
+    offsetX: -36,
+    offsetY: -12,
+    agiteX: 155,
+    agiteY: 166
+  },
+  {
+    id: 'bangul',
+    icon: '💧',
+    name: '운일암반일암 물의정령 방울이',
+    shortName: '물의정령 방울이',
+    role: '기본 버프: 최대체력 +30% · 30분간 청정 물방울 공격 및 타격 시 체력 3% 회복',
+    buffSummary: '최대체력 +30%',
+    unlocked: false,
+    lv: 1,
+    summonTimeLeft: 0,
+    reqStage: 1,
+    summonCost: 220,
+    upgradeCost: 360,
+    atkInterval: 1.75,
+    cd: 0.8,
+    lunge: 0,
+    dmgMult: 1.0,
+    offsetX: -26,
+    offsetY: -44,
+    agiteX: 282,
+    agiteY: 136
+  },
+  {
+    id: 'tabi',
+    icon: '🗿',
+    name: '마이산 탑사의 정령 타비',
+    shortName: '탑사정령 타비',
+    role: '기본 버프: 골드획득 +30% · 30분간 신비 돌탑 투척(넉백) 공격',
+    buffSummary: '골드 +30%',
+    unlocked: false,
+    lv: 1,
+    summonTimeLeft: 0,
+    reqStage: 1,
+    summonCost: 450,
+    upgradeCost: 700,
+    atkInterval: 2.1,
+    cd: 1.1,
+    lunge: 0,
+    dmgMult: 1.65,
+    offsetX: -48,
+    offsetY: 12,
+    agiteX: 332,
+    agiteY: 168
+  },
+  {
+    id: 'buru',
+    icon: '☕',
+    name: '진안군의 수호자 브루',
+    shortName: '수호자 브루',
+    role: '50층 돌파 동료 · 기본 버프: 총공격력 +60% · 30분간 에스프레소 4중 광역 공격',
+    buffSummary: '총공격력 +60%',
+    unlocked: false,
+    lv: 1,
+    summonTimeLeft: 0,
+    reqStage: 51, // 50스테이지 돌파(51층 도달) 시 소환 해금!
+    summonCost: 2000,
+    upgradeCost: 3200,
+    atkInterval: 1.25,
+    cd: 0.3,
+    lunge: 0,
+    dmgMult: 2.6,
+    offsetX: 6,
+    offsetY: -54,
+    agiteX: 185,
+    agiteY: 122
+  }
+];
+
+// Hero (Hipmangi) Stats
+const hero = {
+  x: 82,
+  y: 218,
+  hp: 200,
+  maxHp: 200,
+  atk: 22,
+  atkRate: 1.5,
+  atkCooldown: 0,
+  targets: 2,
+  animTime: 0,
+  kickFlash: 0,
+  throwTimer: 0,
+  meteorFlash: 0,
+  sonicFlash: 0,
+  roarTimer: 0,
+  screenShake: 0
+};
+
+function isCompanionSummoned(id) {
+  const c = companions.find(item => item.id === id);
+  return Boolean(c && c.summonTimeLeft > 0);
+}
+
+function formatSummonTime(sec) {
+  const total = Math.max(0, Math.ceil(sec));
+  const m = Math.floor(total / 60);
+  const s = total % 60;
+  return `${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}`;
+}
+
+function getCompanionBuffBonus(id) {
+  const c = companions.find(item => item.id === id);
+  if (!c || c.summonTimeLeft <= 0) return 0;
+  // Base buff applies immediately upon summon + bonus per upgrade level!
+  if (id === 'hyobi') return 0.25 + (c.lv - 1) * 0.10;
+  if (id === 'bangul') return 0.30 + (c.lv - 1) * 0.12;
+  if (id === 'tabi') return 0.30 + (c.lv - 1) * 0.15;
+  if (id === 'buru') return 0.60 + (c.lv - 1) * 0.25;
+  return 0;
+}
+
+function getCostumeAtkMultiplier() {
+  let mult = 1;
+  if (COSTUMES.ginsengPadding.owned) mult *= 1.20;
+  if (COSTUMES.maisanDosa.owned) mult *= 1.45;
+  if (COSTUMES.baristaKing.owned) mult *= 1.50;
+  return mult;
+}
+
+function getCostumeHpMultiplier() {
+  let mult = 1;
+  if (COSTUMES.ginsengPadding.owned) mult *= 1.40;
+  return mult;
+}
+
+function getCostumeGoldMultiplier() {
+  let mult = 1;
+  if (COSTUMES.goldHipHop.owned) mult *= 1.30;
+  return mult;
+}
+
+function getWeaponAtkMultiplier() {
+  let passiveSum = 0;
+  WEAPON_ORDER.forEach(wId => {
+    const w = WEAPONS[wId];
+    if (w.unlocked || w.count > 0) {
+      passiveSum += w.passiveAtkPct;
+    }
+  });
+  const eq = WEAPONS[equippedWeapon] || WEAPONS.carrotBasic;
+  return (1 + passiveSum) * (1 + eq.equipAtkBonus);
+}
+
+function getWeaponBonusCrit() {
+  const eq = WEAPONS[equippedWeapon] || WEAPONS.carrotBasic;
+  return eq.critBonus || 0;
+}
+
+function getEffectiveTargets() {
+  const eq = WEAPONS[equippedWeapon] || WEAPONS.carrotBasic;
+  return hero.targets + (eq.targetBonus || 0);
+}
+
+function getEffectiveAtkRate() {
+  const costumeSpd = COSTUMES.baristaKing.owned ? 0.4 : 0;
+  const weaponSpd = (WEAPONS[equippedWeapon]?.spdBonus) || 0;
+  const codexSpd = getCodexBuffTotals().spdAdd;
+  const bbqSpd = bbqBuffTimeLeft > 0 ? 0.35 : 0;
+  const feverMult = isFeverTime ? 2.0 : 1.0;
+  return +((hero.atkRate + costumeSpd + weaponSpd + codexSpd + bbqSpd) * feverMult).toFixed(2);
+}
+
+function getEffectiveAtk() {
+  const artifactMult = 1 + artifacts.boombox.lv * 0.25;
+  const hyobiMult = 1 + getCompanionBuffBonus('hyobi');
+  const buruMult = 1 + getCompanionBuffBonus('buru');
+  const ginsengMult = 1 + ginsengPowerLv * 0.15;
+  const homeAtkMult = 1 + getActiveHomeStats().atkBonus;
+  const codexAtkMult = 1 + getCodexBuffTotals().atkPct;
+  const bbqAtkMult = bbqBuffTimeLeft > 0 ? 1.50 : 1.0;
+  const feverAtkMult = isFeverTime ? 1.30 : 1.0;
+  return Math.round(
+    hero.atk *
+      artifactMult *
+      hyobiMult *
+      buruMult *
+      ginsengMult *
+      homeAtkMult *
+      codexAtkMult *
+      getCostumeAtkMultiplier() *
+      getWeaponAtkMultiplier() *
+      bbqAtkMult *
+      feverAtkMult
+  );
+}
+
+function getEffectiveMaxHp() {
+  const artifactMult = 1 + artifacts.carrotGinseng.lv * 0.30;
+  const bangulMult = 1 + getCompanionBuffBonus('bangul');
+  const ginsengMult = 1 + ginsengPowerLv * 0.15;
+  const homeHpMult = 1 + getActiveHomeStats().hpBonus;
+  const codexHpMult = 1 + getCodexBuffTotals().hpPct;
+  return Math.round(hero.maxHp * artifactMult * bangulMult * ginsengMult * homeHpMult * codexHpMult * getCostumeHpMultiplier());
+}
+
+function getGoldMultiplier() {
+  const artifactMult = 1 + artifacts.luckyShoe.lv * 0.25;
+  const tabiMult = 1 + getCompanionBuffBonus('tabi');
+  const homeGoldMult = 1 + getActiveHomeStats().goldBonus;
+  const codexGoldMult = 1 + getCodexBuffTotals().goldPct;
+  const bbqGoldMult = bbqBuffTimeLeft > 0 ? 1.50 : 1.0;
+  const feverGoldMult = isFeverTime ? 2.0 : 1.0;
+  return artifactMult * tabiMult * homeGoldMult * codexGoldMult * getCostumeGoldMultiplier() * bbqGoldMult * feverGoldMult;
+}
+
+function getQuestSpeedMultiplier() {
+  return 1 + getActiveHomeStats().questSpdBonus;
+}
+
+
+// 5 Donkey-Themed Ultimate Skills Catalog (Max 2 Equipped + Cooldown Reduction Upgrades)
+const SKILLS = {
+  sherbet: {
+    id: 'sherbet',
+    icon: '🍧',
+    name: '샤베트슬랑이',
+    shortName: '샤베트슬랑이',
+    baseCd: 9.0,
+    maxCd: 9.0,
+    cd: 0,
+    lv: 1,
+    maxLv: 10,
+    cost: 150,
+    btnClass: 'game-btn-blue',
+    tag: '왁뿌 메테오 · 5초 80% 감속웅덩이',
+    desc: '왁뿌볼 느낌의 거대 샤베트슬랑이를 메테오처럼 떨궈 터뜨리고, 5초간 샤베트 웅덩이를 생성해 적들을 80% 느려지게 합니다.'
+  },
+  meteor: {
+    id: 'meteor',
+    icon: '☄️',
+    name: '거대 당근 메테오',
+    shortName: '당근 메테오',
+    baseCd: 12.0,
+    maxCd: 12.0,
+    cd: 0,
+    lv: 1,
+    maxLv: 10,
+    cost: 200,
+    btnClass: 'game-btn-meteor',
+    tag: '초대형 폭딜 · 6.5배',
+    desc: '하늘에서 불타는 초대형 당근 운석을 소환해 전장을 초토화합니다.'
+  },
+  heeHaw: {
+    id: 'heeHaw',
+    icon: '🔊',
+    name: '히이잉 초음파 괴성',
+    shortName: '초음파 괴성',
+    baseCd: 10.0,
+    maxCd: 10.0,
+    cd: 0,
+    lv: 1,
+    maxLv: 10,
+    cost: 160,
+    btnClass: 'game-btn-sonic',
+    tag: '광역 기절 2.2초 · 4.2배',
+    desc: '힙합 확성기로 당나귀 고음 음파를 발사해 모든 적을 기절시킵니다.'
+  },
+  stampede: {
+    id: 'stampede',
+    icon: '🐎',
+    name: '황금 편자 스탬피드',
+    shortName: '편자 스탬피드',
+    baseCd: 11.0,
+    maxCd: 11.0,
+    cd: 0,
+    lv: 1,
+    maxLv: 10,
+    cost: 180,
+    btnClass: 'game-btn-stampede',
+    tag: '다단히트 돌진 · 5.5배',
+    desc: '힙망이 분신들과 회전하는 황금 발굽 편자 무리가 전장을 짓밟고 돌진합니다.'
+  },
+  hayCart: {
+    id: 'hayCart',
+    icon: '🛞',
+    name: '폭주 건초 수레',
+    shortName: '폭주 건초 수레',
+    baseCd: 10.0,
+    maxCd: 10.0,
+    cd: 0,
+    lv: 1,
+    maxLv: 10,
+    cost: 160,
+    btnClass: 'game-btn-hay',
+    tag: '관통 격파 + 체력 25% 회복',
+    desc: '당근 폭탄을 실은 거대 건초 수레를 굴려 적을 뭉개고 체력을 회복합니다.'
+  }
+};
+
+const SKILL_ORDER = ['sherbet', 'meteor', 'heeHaw', 'stampede', 'hayCart'];
+let equippedSkills = ['sherbet', 'meteor']; // Strictly max 2 skills at once
+
+function calcSkillCooldown(baseCd, lv) {
+  // 레벨당 쿨타임 6% 단축 (Lv.10 달성 시 최대 54% 쿨타임 감소!)
+  const mult = Math.max(0.46, 1 - (lv - 1) * 0.06);
+  return +(baseCd * mult).toFixed(1);
+}
+
+function getSkillPowerMult(skillId) {
+  const sk = SKILLS[skillId];
+  if (!sk) return 1;
+  return 1 + (sk.lv - 1) * 0.10;
+}
+
+function syncAllSkillCooldowns() {
+  SKILL_ORDER.forEach(sId => {
+    const sk = SKILLS[sId];
+    sk.maxCd = calcSkillCooldown(sk.baseCd, sk.lv);
+    if (sk.cd > sk.maxCd) {
+      sk.cd = sk.maxCd;
+    }
+  });
+}
+
+// Upgrade Levels & Costs
+const upgrades = {
+  atk: { lv: 1, cost: 30 },
+  spd: { lv: 1, cost: 40 },
+  multi: { lv: 1, cost: 80 },
+  hp: { lv: 1, cost: 35 }
+};
+
+let monsters = [];
+let projectiles = [];
+let companionProjectiles = [];
+let sherbetBalls = [];
+let sherbetPuddles = [];
+let meteors = [];
+let sonicWaves = [];
+let stampedes = [];
+let hayCarts = [];
+let shockwaves = [];
+let particles = [];
+let damageTexts = [];
+
