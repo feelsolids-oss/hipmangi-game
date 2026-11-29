@@ -577,6 +577,35 @@ const AGITE_HOMES = [
   }
 ];
 
+// ==================== 🏡 AGITE VISITORS & JINAN LANDMARK GIMMICKS ====================
+let visitorSpawnTimer = 14.0;
+let activeAgiteVisitor = null; // { name, icon, line, rewardGold, rewardKeys }
+let landmarkGimmickTimer = 16.0;
+
+const AGITE_VISITORS = [
+  { name: '마이산 탑사 도사님', icon: '🧙‍♂️', line: '"허허, 옥탑방 힙합 기운이 마이산 쌍봉까지 닿는구먼! 용돈 받아가게!"', baseGold: 180, keys: 1 },
+  { name: '진안 고원 꿀벌 아가씨', icon: '🐝', line: '"고랭지 꽃꿀 모으다 들렀어요! 당근 알바 힘내시라고 조금 챙겨드릴게요~"', baseGold: 220, keys: 0 },
+  { name: '용담호 뱃사공 아저씨', icon: '⛵', line: '"용담호 노을 물길 건너다 들렀네! 한 층만 더 넘겨보게나!"', baseGold: 320, keys: 1 }
+];
+
+function claimAgiteVisitorGift() {
+  if (!activeAgiteVisitor) return;
+  const gAmt = Math.round(activeAgiteVisitor.rewardGold * getGoldMultiplier());
+  const kAmt = activeAgiteVisitor.rewardKeys || 0;
+  gold += gAmt;
+  keys += kAmt;
+  const vName = activeAgiteVisitor.name;
+  activeAgiteVisitor = null;
+  visitorSpawnTimer = 28.0;
+  ensureAudio();
+  playTone(587.3, 0.1, 'triangle', 0.07);
+  setTimeout(() => playTone(880, 0.2, 'triangle', 0.08), 90);
+  showToast(`🤝 [${vName}] 방문 선물! 💰+${gAmt.toLocaleString()}G${kAmt > 0 ? ` · 🔑+${kAmt}` : ''}!`);
+  renderAgiteTab(true);
+  updateUI();
+  saveGameData(true);
+}
+
 function getActiveHomeStats() {
   return AGITE_HOMES[Math.max(0, Math.min(AGITE_HOMES.length - 1, unlockedHomeTier))];
 }
@@ -1084,10 +1113,86 @@ function getEffectiveTargets() {
 function getEffectiveAtkRate() {
   const costumeSpd = COSTUMES.baristaKing.owned ? 0.4 : 0;
   const weaponSpd = (WEAPONS[equippedWeapon]?.spdBonus) || 0;
-  const codexSpd = getCodexBuffTotals().spdAdd;
+  const codexSpd = getCodexBuffTotals().spdAdd + getSynergySpdAdd();
   const bbqSpd = bbqBuffTimeLeft > 0 ? 0.35 : 0;
   const feverMult = isFeverTime ? 2.0 : 1.0;
   return +((hero.atkRate + costumeSpd + weaponSpd + codexSpd + bbqSpd) * feverMult).toFixed(2);
+}
+
+// ==================== ⚡ WEAPON · COSTUME · COMPANION SYNERGY ENGINE ====================
+const JINAN_SYNERGIES = [
+  {
+    id: 'maisanAura',
+    icon: '🗡️',
+    name: '마이산 도사·청광검 연공',
+    desc: '마이산 도사복 장착 + 천지 청광검 해금 시 공격력 +20% & 필살기 위력 +25%',
+    check: () => equippedCostume === 'maisanDosa' && WEAPONS.maisanSword.unlocked,
+    atkMult: 1.20,
+    hpMult: 1.0,
+    goldMult: 1.0,
+    spdAdd: 0,
+    skillMult: 1.25
+  },
+  {
+    id: 'buruBarista',
+    icon: '☕',
+    name: '브루 & 힙합 바리스타 커플룩',
+    desc: '힙합 바리스타 장착 + 수호자 브루 해금 시 공격력 +35% & 공격속도 +0.25/s',
+    check: () => equippedCostume === 'baristaKing' && companions.some(c => c.id === 'buru' && c.unlocked),
+    atkMult: 1.35,
+    hpMult: 1.0,
+    goldMult: 1.0,
+    spdAdd: 0.25,
+    skillMult: 1.0
+  },
+  {
+    id: 'ginsengFeast',
+    icon: '🧧',
+    name: '홍삼 패딩·쌍절곤 원기조화',
+    desc: '홍삼 대장패딩 보유 + 홍삼 쌍절곤 해금 시 최대체력 +25% & 골드 +20%',
+    check: () => COSTUMES.ginsengPadding.owned && WEAPONS.ginsengNunchaku.unlocked,
+    atkMult: 1.0,
+    hpMult: 1.25,
+    goldMult: 1.20,
+    spdAdd: 0,
+    skillMult: 1.0
+  },
+  {
+    id: 'goldenSwag',
+    icon: '🔊',
+    name: '황금 스웨그 & 붐캐논 앙상블',
+    desc: '황금 스냅백 보유 + 골든 붐캐논 해금 시 골드 +35% & 공격력 +15%',
+    check: () => COSTUMES.goldHipHop.owned && WEAPONS.yongdamSpeaker.unlocked,
+    atkMult: 1.15,
+    hpMult: 1.0,
+    goldMult: 1.35,
+    spdAdd: 0,
+    skillMult: 1.0
+  }
+];
+
+function getActiveSynergies() {
+  return JINAN_SYNERGIES.filter(s => s.check());
+}
+
+function getSynergyAtkMultiplier() {
+  return getActiveSynergies().reduce((acc, s) => acc * s.atkMult, 1);
+}
+
+function getSynergyHpMultiplier() {
+  return getActiveSynergies().reduce((acc, s) => acc * s.hpMult, 1);
+}
+
+function getSynergyGoldMultiplier() {
+  return getActiveSynergies().reduce((acc, s) => acc * s.goldMult, 1);
+}
+
+function getSynergySpdAdd() {
+  return getActiveSynergies().reduce((acc, s) => acc + s.spdAdd, 0);
+}
+
+function getSynergySkillMultiplier() {
+  return getActiveSynergies().reduce((acc, s) => acc * s.skillMult, 1);
 }
 
 function getEffectiveAtk() {
@@ -1108,6 +1213,7 @@ function getEffectiveAtk() {
       homeAtkMult *
       codexAtkMult *
       getCostumeAtkMultiplier() *
+      getSynergyAtkMultiplier() *
       getWeaponAtkMultiplier() *
       bbqAtkMult *
       feverAtkMult
@@ -1120,7 +1226,7 @@ function getEffectiveMaxHp() {
   const ginsengMult = 1 + ginsengPowerLv * 0.15;
   const homeHpMult = 1 + getActiveHomeStats().hpBonus;
   const codexHpMult = 1 + getCodexBuffTotals().hpPct;
-  return Math.round(hero.maxHp * artifactMult * bangulMult * ginsengMult * homeHpMult * codexHpMult * getCostumeHpMultiplier());
+  return Math.round(hero.maxHp * artifactMult * bangulMult * ginsengMult * homeHpMult * codexHpMult * getCostumeHpMultiplier() * getSynergyHpMultiplier());
 }
 
 function getGoldMultiplier() {
@@ -1130,7 +1236,7 @@ function getGoldMultiplier() {
   const codexGoldMult = 1 + getCodexBuffTotals().goldPct;
   const bbqGoldMult = bbqBuffTimeLeft > 0 ? 1.50 : 1.0;
   const feverGoldMult = isFeverTime ? 2.0 : 1.0;
-  return artifactMult * tabiMult * homeGoldMult * codexGoldMult * getCostumeGoldMultiplier() * bbqGoldMult * feverGoldMult;
+  return artifactMult * tabiMult * homeGoldMult * codexGoldMult * getCostumeGoldMultiplier() * getSynergyGoldMultiplier() * bbqGoldMult * feverGoldMult;
 }
 
 function getQuestSpeedMultiplier() {
@@ -1229,7 +1335,7 @@ function calcSkillCooldown(baseCd, lv) {
 function getSkillPowerMult(skillId) {
   const sk = SKILLS[skillId];
   if (!sk) return 1;
-  return 1 + (sk.lv - 1) * 0.10;
+  return (1 + (sk.lv - 1) * 0.10) * getSynergySkillMultiplier();
 }
 
 function syncAllSkillCooldowns() {

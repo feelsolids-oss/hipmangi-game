@@ -1069,6 +1069,32 @@ function drawAgiteBasecamp(ctx, t) {
     }
   });
 
+  // Active Agite Visitor Character (Appears periodically in Agite Hideout)
+  if (activeAgiteVisitor) {
+    const vx = 128;
+    const vy = 164 + Math.sin(t * 4.5) * 3;
+    ctx.save();
+    ctx.translate(vx, vy);
+    ctx.fillStyle = 'rgba(250, 204, 21, 0.22)';
+    ctx.beginPath();
+    ctx.ellipse(0, 10, 16, 5, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.font = '24px sans-serif';
+    ctx.textAlign = 'center';
+    ctx.fillText(activeAgiteVisitor.icon, 0, 2);
+    ctx.fillStyle = 'rgba(15, 23, 42, 0.88)';
+    ctx.strokeStyle = '#fde047';
+    ctx.lineWidth = 1.4;
+    ctx.beginPath();
+    ctx.roundRect(-34, -36, 68, 15, 6);
+    ctx.fill();
+    ctx.stroke();
+    ctx.fillStyle = '#fde047';
+    ctx.font = '900 9px "Noto Sans KR", sans-serif';
+    ctx.fillText('🎁방문선물!', 0, -25.5);
+    ctx.restore();
+  }
+
   // Tap Particles & Floating Pocket-Money Texts
   agiteParticles.forEach(pt => {
     ctx.fillStyle = pt.color;
@@ -3342,6 +3368,15 @@ function setRandomSpeech(customText) {
 
 function tapAgiteHero(e) {
   ensureAudio();
+  if (activeAgiteVisitor && e) {
+    const r = lobbyCanvas.getBoundingClientRect();
+    const lx = ((e.clientX - r.left) / Math.max(1, r.width)) * 460;
+    const ly = ((e.clientY - r.top) / Math.max(1, r.height)) * 220;
+    if (Math.hypot(lx - 128, ly - 155) < 42) {
+      claimAgiteVisitorGift();
+      return;
+    }
+  }
   if (bgmEnabled && !bgmTimer) startBgmLoop();
   const bonus = Math.max(3, Math.round(4 * maxStage * getGoldMultiplier()));
   gold += bonus;
@@ -3749,6 +3784,18 @@ function renderAgiteTab(rebuild = false) {
     const qSpdPct = Math.round(curHome.questSpdBonus * 100);
     const readyMissions = getClaimableMissions();
     const nextClaimable = readyMissions[0];
+    const visitorBannerHtml = activeAgiteVisitor
+      ? `
+      <div class="flex items-center justify-between gap-2 bg-gradient-to-r from-cyan-950/85 via-sky-900/75 to-indigo-950/85 border border-cyan-400/60 px-2.5 py-2 rounded-xl mb-0.5 shadow">
+        <div class="min-w-0">
+          <div class="text-[11px] font-black text-cyan-200 truncate">${activeAgiteVisitor.icon} 아지트 방문객: ${activeAgiteVisitor.name}</div>
+          <div class="text-[10px] text-cyan-100/85 truncate">${activeAgiteVisitor.line}</div>
+        </div>
+        <button onclick="claimAgiteVisitorGift()" class="game-btn-blue px-2.5 py-1.5 rounded-lg text-[11px] font-black text-white whitespace-nowrap cursor-pointer">
+          🎁 선물받기
+        </button>
+      </div>`
+      : '';
     const missionBannerHtml = nextClaimable
       ? `
       <div class="flex items-center justify-between gap-2 bg-gradient-to-r from-amber-500/20 via-orange-500/20 to-rose-500/20 border border-amber-400/60 px-2.5 py-2 rounded-xl mb-0.5 shadow">
@@ -3762,6 +3809,7 @@ function renderAgiteTab(rebuild = false) {
       </div>`
       : '';
     box.innerHTML = `
+      ${visitorBannerHtml}
       ${missionBannerHtml}
       <div class="flex items-center justify-between bg-emerald-950/50 border border-emerald-500/35 px-2.5 py-1.5 rounded-xl mb-0.5">
         <div class="min-w-0">
@@ -3801,6 +3849,15 @@ function renderAgiteTab(rebuild = false) {
     `;
   } else if (currentAgiteTab === 'upgrade') {
     const skillNames = equippedSkills.map(id => `${SKILLS[id].icon}Lv.${SKILLS[id].lv}`).join(' · ');
+    const activeSyns = getActiveSynergies();
+    const synBannerHtml = activeSyns.length > 0
+      ? `<div class="px-2.5 py-1.5 rounded-xl bg-amber-500/15 border border-amber-400/50 text-[10px] font-black text-amber-200 flex items-center gap-1.5 overflow-x-auto whitespace-nowrap">
+          <span>⚡ 활성 시너지(${activeSyns.length}):</span>
+          ${activeSyns.map(s => `<span class="px-1.5 py-0.5 rounded bg-slate-900/90 text-amber-300 border border-amber-400/30">${s.icon} ${s.name}</span>`).join('')}
+        </div>`
+      : `<div class="px-2.5 py-1 rounded-xl bg-slate-900/75 border border-slate-800 text-[10px] font-bold text-slate-400 truncate">
+          💡 힌트: 특정 무기·옷장·동료 조합 시 추가 시너지 발동! (예: 바리스타+브루, 도사복+청광검)
+        </div>`;
     const curCostume = COSTUMES[equippedCostume];
     const curWeapon = WEAPONS[equippedWeapon];
     const effAtk = getEffectiveAtk();
@@ -3830,6 +3887,7 @@ function renderAgiteTab(rebuild = false) {
       `;
     }).join('');
     box.innerHTML = `
+      ${synBannerHtml}
       <div class="grid grid-cols-3 gap-1.5">
         <button onclick="openWeaponModal()" class="py-2 px-2 rounded-xl bg-amber-500/25 hover:bg-amber-500/40 border border-amber-400/50 text-[11px] font-extrabold text-amber-100 flex flex-col items-start transition">
           <span class="text-[10px] text-amber-300">🔨 대장간</span>

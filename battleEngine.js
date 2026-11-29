@@ -523,6 +523,17 @@ function useEquippedSkill(slotIdx) {
   } else if (skillId === 'hayCart') {
     triggerRunawayHayCart();
   }
+  const activeSummonedComp = companions.find(c => c.summonTimeLeft > 0);
+  if (activeSummonedComp) {
+    activeSummonedComp.lunge = 1.0;
+    damageTexts.push({
+      x: hero.x + 18,
+      y: hero.y - 68,
+      text: `${activeSummonedComp.icon} ${activeSummonedComp.shortName} 호응!`,
+      color: '#6ee7b7',
+      life: 0.75
+    });
+  }
   updateUI();
 }
 
@@ -951,6 +962,21 @@ function stepGameFrame(now) {
 
   // Render Interactive Agite Basecamp when in Lobby
   if (gameState === 'LOBBY') {
+    if (!activeAgiteVisitor) {
+      visitorSpawnTimer -= rawDt;
+      if (visitorSpawnTimer <= 0) {
+        const pick = AGITE_VISITORS[Math.floor(Math.random() * AGITE_VISITORS.length)];
+        activeAgiteVisitor = {
+          name: pick.name,
+          icon: pick.icon,
+          line: pick.line,
+          rewardGold: Math.max(80, Math.round(pick.baseGold * Math.pow(1.22, maxStage - 1))),
+          rewardKeys: pick.keys
+        };
+        setRandomSpeech(`"${pick.icon} ${pick.name}님이 아지트에 놀러 오셨어요!"`);
+        if (currentAgiteTab === 'quest') renderAgiteTab(true);
+      }
+    }
     if (agiteJump > 0) agiteJump = Math.max(0, agiteJump - rawDt * 3.2);
     speechTimer -= rawDt;
     if (speechTimer <= 0) {
@@ -986,6 +1012,28 @@ function stepGameFrame(now) {
 
   // Battle Simulation Update
   const dt = rawDt * gameSpeed;
+
+  // Jinan Landmark Stage Gimmick every 16s during normal stages
+  if (!isDungeonRaid) {
+    landmarkGimmickTimer -= rawDt;
+    if (landmarkGimmickTimer <= 0) {
+      landmarkGimmickTimer = 16.0;
+      const lm = getJinanLandmark(stage);
+      const effMax = getEffectiveMaxHp();
+      if (lm.id === 'maisan') {
+        addFeverCharge(14);
+        damageTexts.push({ x: hero.x + 12, y: hero.y - 54, text: '⛰️마이산 기운 +14%', color: '#fde047', life: 0.9 });
+      } else if (lm.id === 'unilam') {
+        const healAmt = Math.max(10, Math.round(effMax * 0.14));
+        hero.hp = Math.min(effMax, hero.hp + healAmt);
+        damageTexts.push({ x: hero.x + 12, y: hero.y - 54, text: `🏞️계곡 회복 +${healAmt}`, color: '#67e8f9', life: 0.9 });
+      } else {
+        const bonusG = Math.max(15, Math.round(18 * Math.pow(1.32, stage - 1) * getGoldMultiplier()));
+        gold += bonusG;
+        damageTexts.push({ x: hero.x + 12, y: hero.y - 54, text: `🌅윤슬 골드 +${bonusG}`, color: '#fb923c', life: 0.9 });
+      }
+    }
+  }
   hero.animTime += dt;
 
   // Periodic Surprise Golden Carrot Thief Spawn during Normal Stages
