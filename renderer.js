@@ -5840,8 +5840,6 @@ function buildDailyAndWeeklyQuestTopHtml() {
       ${weeklyCardHtml}
     </div>
   `;
-}
-
   } catch (e) {
     console.warn('buildDailyAndWeeklyQuestTopHtml fallback:', e);
     return '';
