@@ -72,7 +72,9 @@ function spawnGoldenCarrotThief(forceTest = false) {
     return;
   }
 
-  const scaleFactor = Math.pow(1.45, stage - 1) * (1 + (wave - 1) * 0.18);
+  const hpScaleFactor = Math.pow(BALANCE.MONSTER_SCALE, stage - 1) * (1 + (wave - 1) * 0.18);
+  const goldScaleFactor = Math.pow(BALANCE.GOLD_SCALE, stage - 1) * (1 + (wave - 1) * 0.18);
+  const atkScaleFactor = Math.pow(BALANCE.MONSTER_ATK_SCALE, stage - 1) * (1 + (wave - 1) * 0.18);
   const thiefHp = Math.max(120, Math.round(240 * scaleFactor));
   const jackpotBaseGold = Math.round(320 * scaleFactor);
 
@@ -428,11 +430,11 @@ function spawnWave() {
         isBoss: false,
         x: LOGICAL_WIDTH + 15 + (i * 42) + Math.random() * 25,
         y: 188 + (i % 3) * 26,
-        hp: Math.round(statMap.hp * scaleFactor),
-        maxHp: Math.round(statMap.hp * scaleFactor),
-        atk: Math.round(statMap.atk * scaleFactor),
+        hp: Math.round(statMap.hp * hpScaleFactor),
+        maxHp: Math.round(statMap.hp * hpScaleFactor),
+        atk: Math.round(statMap.atk * atkScaleFactor),
         spd: statMap.spd + Math.random() * 8,
-        gold: Math.round(statMap.gold * scaleFactor),
+        gold: Math.round(statMap.gold * goldScaleFactor),
         scale: statMap.scale,
         atkCd: 0,
         anim: Math.random() * 10
@@ -443,7 +445,7 @@ function spawnWave() {
     const isPuma = (stage % 2 === 1);
     const bossType = isPuma ? 'puma' : 'lion';
     const bossName = isPuma ? `⚠️ ${stage}층 보스: 거대 퓨마` : `⚠️ ${stage}층 보스: 거대사자왕`;
-    const bossHp = Math.round((isPuma ? 950 : 1450) * Math.pow(1.6, stage - 1));
+    const bossHp = Math.round((isPuma ? 950 : 1450) * Math.pow(BALANCE.BOSS_HP_SCALE, stage - 1));
 
     // Spawn 3 escort monsters ahead of the boss
     for (let i = 0; i < 3; i++) {
@@ -453,11 +455,11 @@ function spawnWave() {
         isBoss: false,
         x: LOGICAL_WIDTH + i * 38,
         y: 190 + i * 24,
-        hp: Math.round(90 * scaleFactor),
-        maxHp: Math.round(90 * scaleFactor),
-        atk: Math.round(12 * scaleFactor),
+        hp: Math.round(90 * hpScaleFactor),
+        maxHp: Math.round(90 * hpScaleFactor),
+        atk: Math.round(12 * atkScaleFactor),
         spd: 45,
-        gold: Math.round(25 * scaleFactor),
+        gold: Math.round(25 * goldScaleFactor),
         scale: 1.1,
         atkCd: 0,
         anim: i
@@ -473,9 +475,9 @@ function spawnWave() {
       y: 215,
       hp: bossHp,
       maxHp: bossHp,
-      atk: Math.round(28 * scaleFactor),
+      atk: Math.round(28 * atkScaleFactor),
       spd: 30,
-      gold: Math.round(220 * scaleFactor),
+      gold: Math.round(220 * goldScaleFactor),
       scale: bossScaleMultiplier,
       atkCd: 0,
       anim: 0
@@ -505,18 +507,18 @@ function buyUpgrade(key) {
   playTone(580, 0.12, 'sine', 0.06);
 
   if (key === 'atk') {
-    hero.atk = Math.round(hero.atk * 1.22 + 6);
-    u.cost = Math.round(u.cost * 1.38);
+    hero.atk = Math.round(hero.atk * BALANCE.ATK_GROWTH + 6);
+    u.cost = Math.round(u.cost * BALANCE.ATK_COST_GROWTH);
   } else if (key === 'spd') {
     hero.atkRate = +(hero.atkRate + 0.22).toFixed(2);
-    u.cost = Math.round(u.cost * 1.45);
+    u.cost = Math.round(u.cost * BALANCE.SPD_COST_GROWTH);
   } else if (key === 'multi') {
     hero.targets += 1;
-    u.cost = Math.round(u.cost * 1.85);
+    u.cost = Math.round(u.cost * BALANCE.MULTI_COST_GROWTH);
   } else if (key === 'hp') {
-    hero.maxHp = Math.round(hero.maxHp * 1.25 + 40);
+    hero.maxHp = Math.round(hero.maxHp * BALANCE.HP_GROWTH + 40);
     hero.hp = Math.min(getEffectiveMaxHp(), hero.hp + Math.round(getEffectiveMaxHp() * 0.4));
-    u.cost = Math.round(u.cost * 1.35);
+    u.cost = Math.round(u.cost * BALANCE.HP_COST_GROWTH);
   }
   updateUI();
 }

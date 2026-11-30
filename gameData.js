@@ -7,6 +7,73 @@
 // Polyfill for ctx.roundRect on older mobile WebViews / browsers
 const IS_DEV = new URLSearchParams(location.search).has('dev');
 
+const BALANCE = {
+  MONSTER_SCALE: 1.35,
+  BOSS_HP_SCALE: 1.36,
+  GOLD_SCALE: 1.39,
+  MONSTER_ATK_SCALE: 1.0025,
+  ATK_GROWTH: 1.19,
+  ATK_COST_GROWTH: 1.38,
+  SPD_COST_GROWTH: 1.45,
+  MULTI_COST_GROWTH: 1.85,
+  HP_GROWTH: 1.25,
+  HP_COST_GROWTH: 1.35
+};
+
+function balanceSim() {
+  if (!IS_DEV) return;
+  const BASE_STAGE_GOLD = 1086.93;
+  const MOB_HP_BASE = 2893.3;
+  const WAVE_APPROACH_SEC = 85.0;
+
+  let cumGold = 50;
+  let availGold = 50;
+  let atkLv = 1;
+  let atk = 22;
+  let atkCost = 30;
+  let cumSec = 0;
+  const table = [];
+
+  for (let stg = 1; stg <= 51; stg++) {
+    while (availGold >= atkCost) {
+      availGold -= atkCost;
+      atkLv++;
+      atk = Math.round(atk * BALANCE.ATK_GROWTH + 6);
+      atkCost = Math.round(atkCost * BALANCE.ATK_COST_GROWTH);
+    }
+
+    const isPuma = stg % 2 === 1;
+    const bossHp = Math.round((isPuma ? 950 : 1450) * Math.pow(BALANCE.BOSS_HP_SCALE, stg - 1));
+    const mobHpSum = Math.round(MOB_HP_BASE * Math.pow(BALANCE.MONSTER_SCALE, stg - 1));
+    const bossAtk = Math.round(28 * Math.pow(BALANCE.MONSTER_ATK_SCALE, stg - 1) * 1.54);
+    const hitsToDie = Math.ceil(200 / Math.max(1, bossAtk));
+
+    const dps = atk * 1.5 * 2;
+    const bossKillSec = bossHp / dps;
+    const stageSec = WAVE_APPROACH_SEC + (mobHpSum + bossHp) / dps;
+    cumSec += stageSec;
+
+    const stageGold = Math.round(BASE_STAGE_GOLD * Math.pow(BALANCE.GOLD_SCALE, stg - 1));
+    cumGold += stageGold;
+    availGold += stageGold;
+
+    table.push({
+      층: stg,
+      누적골드: cumGold.toLocaleString(),
+      공격력Lv: atkLv,
+      공격력: atk.toLocaleString(),
+      보스HP: bossHp.toLocaleString(),
+      예상처치초: Number(bossKillSec.toFixed(1)),
+      누적시간분: Number((cumSec / 60).toFixed(1)),
+      보스공격사망방수: `${hitsToDie}방`
+    });
+  }
+  console.table(table);
+  return table;
+}
+window.balanceSim = balanceSim;
+
+
 function trackEvent(eventName, params = {}) {
   try {
     if (typeof eventName !== 'string' || !eventName) return;
