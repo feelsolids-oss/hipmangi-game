@@ -48,6 +48,7 @@
       margin: 0;
       padding: 0;
       overflow: hidden;
+      max-width: 100vw;
     }
 
     /* Main responsive game frame with 100vh fallback for mobile WebViews */
@@ -760,8 +761,14 @@
         </div>
       </div>
 
+      <!-- Now-Todo 1-Line Action Strip (지금 할 일) -->
+      <div id="nowTodoBar" onclick="event.stopPropagation(); handleNowTodoClick();" class="absolute top-8 left-2.5 right-2.5 z-10 bg-slate-950/88 hover:bg-slate-900/95 border border-amber-400/65 rounded-full px-3 py-1 flex items-center justify-between gap-2 shadow-md cursor-pointer transition max-w-full overflow-hidden">
+        <span id="nowTodoText" class="text-[11px] font-black text-amber-200 truncate">👉 지금 할 일: 공격력 강화 가능! (💰30G)</span>
+        <span id="nowTodoActionBadge" class="text-[10px] font-black px-2 py-0.5 rounded-full bg-amber-400 text-slate-950 whitespace-nowrap flex-shrink-0">바로가기 ▶</span>
+      </div>
+
       <!-- Boss HP Overlay -->
-      <div id="bossHud" class="hidden absolute top-8 left-1/2 -translate-x-1/2 w-[88%] flex-col items-center pointer-events-none z-10">
+      <div id="bossHud" class="hidden absolute top-16 left-1/2 -translate-x-1/2 w-[88%] flex-col items-center pointer-events-none z-10">
         <div id="bossNameText" class="text-xs font-black text-rose-400 drop-shadow-[0_2px_3px_rgba(0,0,0,0.95)] mb-1">
           ⚠️ BOSS: 거대 퓨마
         </div>
@@ -858,6 +865,36 @@
       <!-- Live Scrollable Tab Content during Battle -->
       <div id="battleTabContent" class="flex-1 overflow-y-auto p-2.5 flex flex-col gap-2 bg-[#161c29]">
         <!-- Populated dynamically via renderAgiteTab() -->
+      </div>
+    </div>
+
+    <!-- ==================== FIRST-5-MIN 3-STEP ONBOARDING COACHMARK OVERLAY ==================== -->
+    <div id="onboardingOverlay" style="z-index: 55;" class="hidden absolute inset-0 pointer-events-auto select-none overflow-hidden">
+      <!-- Spotlight Cutout Box (box-shadow creates semi-transparent dark backdrop around target) -->
+      <div id="coachSpotlight" style="box-shadow: 0 0 0 9999px rgba(9, 13, 22, 0.78); transition: all 0.25s ease;" class="absolute rounded-2xl border-[3px] border-amber-400 pointer-events-none"></div>
+
+      <!-- Coachmark Tooltip Card -->
+      <div id="coachCard" class="absolute left-3 right-3 bg-[#1b2232] border-2 border-amber-400 rounded-2xl p-3.5 shadow-2xl flex flex-col gap-2">
+        <div class="flex items-center justify-between gap-2">
+          <span id="coachStepBadge" class="px-2.5 py-0.5 rounded-full bg-amber-500/20 border border-amber-400/50 text-[11px] font-black text-amber-300">
+            가이드 1 / 3
+          </span>
+          <button onclick="skipOnboarding()" class="px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-600 text-[11px] font-bold text-slate-300 cursor-pointer">
+            건너뛰기 ✕
+          </button>
+        </div>
+        <div id="coachTitle" class="text-sm font-black text-white">
+          ① 화면 탭 = 공격과 DJ비트
+        </div>
+        <p id="coachDesc" class="text-xs text-slate-300 leading-relaxed">
+          전투 화면을 탭하면 당근 공격과 함께 DJ 비트 게이지가 차오릅니다. 100%가 되면 피버 타임이 발동합니다!
+        </p>
+        <div class="flex items-center justify-between pt-1">
+          <span id="coachDots" class="text-xs font-black text-amber-400">● ○ ○</span>
+          <button id="coachNextBtn" onclick="nextOnboardingStep()" class="game-btn-orange px-4 py-2 rounded-xl text-xs font-black text-white cursor-pointer">
+            다음 ▶
+          </button>
+        </div>
       </div>
     </div>
 

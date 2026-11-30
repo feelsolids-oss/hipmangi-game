@@ -379,6 +379,8 @@ let bbqPartyCount = 0;
 let thiefSpawnTimer = 18.0; // First surprise thief appears ~18s into adventure!
 let firstAdventureThiefPending = true; // 첫 출정 시 황금 당근 도둑 즉시 난입 연출
 let welcomeBonusClaimed = false; // 첫 접속 옥탑방 웰컴 보너스 지급 여부
+let onboardingDone = false; // 첫 전투 3단계 코치마크 완료 여부
+let onboardingStep = 0;
 
 // Jinan Specialty Raid Dungeon State (천년 홍삼 골렘)
 const RAID_DURATION = 30.0;

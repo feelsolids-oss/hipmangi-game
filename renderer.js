@@ -5424,6 +5424,9 @@ function updateUI() {
       btn.textContent = `${sk.icon} ${sk.shortName} Lv.${sk.lv}`;
     }
   }
+  if (typeof updateNowTodoBar === 'function') {
+    updateNowTodoBar();
+  }
 }
 
 window.openAgiteRoom = openAgiteRoom;
@@ -5481,3 +5484,210 @@ function handleShareClick(place = 'lobby') {
   } catch (e) {}
 }
 window.handleShareClick = handleShareClick;
+
+
+// ==================== 🎯 FIRST-5-MIN COACHMARK & "지금 할 일" PRIORITY BAR ====================
+const ONBOARDING_STEPS = [
+  {
+    badge: '가이드 1 / 3',
+    title: '① 화면 탭 = 공격과 DJ비트',
+    desc: '전투 화면을 탭하면 당근 공격과 함께 DJ 비트 게이지가 차오릅니다. 100%가 되면 피버 타임이 발동합니다!',
+    targetId: 'canvasWrap',
+    cardPos: 'bottom'
+  },
+  {
+    badge: '가이드 2 / 3',
+    title: '② [강화] 탭에서 공격력 업그레이드',
+    desc: '하단 [⚔️ 강화] 탭에서 모은 골드로 기본 공격력을 올리면 몬스터와 보스를 훨씬 빠르게 처치할 수 있습니다.',
+    targetId: 'battleTabBtn_upgrade',
+    cardPos: 'top'
+  },
+  {
+    badge: '가이드 3 / 3',
+    title: '③ 대기실 퀘스트방 = 자동 알바',
+    desc: '[🏠 대기실]의 퀘스트방에서 자동 알바를 시작해 두면 전투 중에도 24시간 골드가 자동으로 쌓입니다!',
+    targetSelector: '#bottomPanel button[onclick="goToLobby()"]',
+    cardPos: 'top'
+  }
+];
+
+function startOnboardingIfNeeded() {
+  if (onboardingDone) return;
+  onboardingStep = 0;
+  renderOnboardingStep();
+}
+
+function renderOnboardingStep() {
+  const overlay = document.getElementById('onboardingOverlay');
+  const spotlight = document.getElementById('coachSpotlight');
+  const card = document.getElementById('coachCard');
+  const badge = document.getElementById('coachStepBadge');
+  const title = document.getElementById('coachTitle');
+  const desc = document.getElementById('coachDesc');
+  const dots = document.getElementById('coachDots');
+  const nextBtn = document.getElementById('coachNextBtn');
+  const appEl = document.getElementById('app');
+  if (!overlay || !spotlight || !card || !appEl) return;
+
+  if (onboardingDone || gameState !== 'PLAYING') {
+    overlay.classList.add('hidden');
+    return;
+  }
+
+  const step = ONBOARDING_STEPS[onboardingStep] || ONBOARDING_STEPS[0];
+  overlay.classList.remove('hidden');
+
+  if (badge) badge.textContent = step.badge;
+  if (title) title.textContent = step.title;
+  if (desc) desc.textContent = step.desc;
+  if (dots) dots.textContent = [0, 1, 2].map(i => (i === onboardingStep ? '●' : '○')).join(' ');
+  if (nextBtn) nextBtn.textContent = onboardingStep < 2 ? '다음 ▶' : '완료 ✓';
+
+  const appRect = appEl.getBoundingClientRect();
+  const targetEl = step.targetId
+    ? document.getElementById(step.targetId)
+    : (step.targetSelector ? document.querySelector(step.targetSelector) : null);
+
+  if (targetEl) {
+    const tRect = targetEl.getBoundingClientRect();
+    const pad = 4;
+    const left = Math.max(4, tRect.left - appRect.left - pad);
+    const top = Math.max(4, tRect.top - appRect.top - pad);
+    const width = Math.min(appRect.width - 8, tRect.width + pad * 2);
+    const height = Math.min(appRect.height - 8, tRect.height + pad * 2);
+    spotlight.style.left = `${left}px`;
+    spotlight.style.top = `${top}px`;
+    spotlight.style.width = `${width}px`;
+    spotlight.style.height = `${height}px`;
+  }
+
+  if (step.cardPos === 'bottom') {
+    card.style.top = 'auto';
+    card.style.bottom = '18px';
+  } else {
+    card.style.bottom = 'auto';
+    card.style.top = '64px';
+  }
+}
+
+function nextOnboardingStep() {
+  ensureAudio();
+  playTone(580, 0.08, 'triangle', 0.05);
+  if (onboardingStep < ONBOARDING_STEPS.length - 1) {
+    onboardingStep += 1;
+    if (onboardingStep === 1) {
+      switchAgiteTab('upgrade');
+    }
+    renderOnboardingStep();
+  } else {
+    completeOnboarding();
+  }
+}
+
+function skipOnboarding() {
+  ensureAudio();
+  playTone(420, 0.08, 'sine', 0.05);
+  completeOnboarding();
+}
+
+function completeOnboarding() {
+  onboardingDone = true;
+  const overlay = document.getElementById('onboardingOverlay');
+  if (overlay) overlay.classList.add('hidden');
+  saveGameData(true);
+}
+
+let currentNowTodoAction = 'upgrade';
+
+function computeNowTodoState() {
+  // Priority: 1) 살 수 있는 강화 > 2) 보스전 > 3) 퀘스트 수령 > 4) 도감 보상
+  const affordableUpgrades = [
+    { key: 'atk', label: '공격력', cost: upgrades.atk.cost },
+    { key: 'spd', label: '공격속도', cost: upgrades.spd.cost },
+    { key: 'multi', label: '다중타격', cost: upgrades.multi.cost },
+    { key: 'hp', label: '최대체력', cost: upgrades.hp.cost }
+  ].filter(u => gold >= u.cost);
+
+  if (affordableUpgrades.length > 0) {
+    affordableUpgrades.sort((a, b) => a.cost - b.cost);
+    const topU = affordableUpgrades[0];
+    return {
+      action: 'upgrade',
+      text: `👉 지금 할 일: [${topU.label}] 강화 가능! (💰${topU.cost.toLocaleString()}G)`,
+      badge: '강화하기 ▶'
+    };
+  }
+
+  const isBossActive = !isDungeonRaid && (wave >= maxWaves || monsters.some(m => m.isBoss));
+  if (isBossActive) {
+    return {
+      action: 'boss',
+      text: `⚠️ 지금 할 일: ${stage}층 보스전 진행 중! 필살기로 격파하세요`,
+      badge: '필살기 ▶'
+    };
+  }
+
+  const readyMissions = (typeof getClaimableMissions === 'function') ? getClaimableMissions() : [];
+  if (readyMissions.length > 0) {
+    return {
+      action: 'quest',
+      text: `🎯 지금 할 일: 목표 미션 [${readyMissions[0].title}] 보상 수령!`,
+      badge: '수령하기 ▶'
+    };
+  }
+
+  if (typeof hasClaimableCodexReward === 'function' && hasClaimableCodexReward()) {
+    return {
+      action: 'codex',
+      text: '📖 지금 할 일: 진안 명물도감 신규 수집 보상 수령 가능!',
+      badge: '도감열기 ▶'
+    };
+  }
+
+  return {
+    action: 'upgrade',
+    text: `⚔️ 지금 할 일: 자동 사냥으로 골드 모으기 (다음 강화 💰${upgrades.atk.cost.toLocaleString()}G)`,
+    badge: '강화탭 ▶'
+  };
+}
+
+function updateNowTodoBar() {
+  const bar = document.getElementById('nowTodoBar');
+  const txt = document.getElementById('nowTodoText');
+  const badge = document.getElementById('nowTodoActionBadge');
+  if (!bar || !txt || !badge) return;
+
+  const state = computeNowTodoState();
+  currentNowTodoAction = state.action;
+  if (txt.textContent !== state.text) txt.textContent = state.text;
+  if (badge.textContent !== state.badge) badge.textContent = state.badge;
+}
+
+function handleNowTodoClick() {
+  ensureAudio();
+  playTone(560, 0.08, 'triangle', 0.05);
+  if (currentNowTodoAction === 'upgrade') {
+    switchAgiteTab('upgrade');
+    const panel = document.getElementById('battleTabContent');
+    if (panel) panel.scrollTop = 0;
+  } else if (currentNowTodoAction === 'boss') {
+    if (equippedSkills[0] && SKILLS[equippedSkills[0]] && SKILLS[equippedSkills[0]].cd <= 0) {
+      useEquippedSkill(0);
+    } else if (equippedSkills[1] && SKILLS[equippedSkills[1]] && SKILLS[equippedSkills[1]].cd <= 0) {
+      useEquippedSkill(1);
+    } else {
+      openSkillModal();
+    }
+  } else if (currentNowTodoAction === 'quest') {
+    switchAgiteTab('quest');
+    const panel = document.getElementById('battleTabContent');
+    if (panel) panel.scrollTop = 0;
+  } else if (currentNowTodoAction === 'codex') {
+    openCodexModal();
+  }
+}
+
+window.startOnboardingIfNeeded = startOnboardingIfNeeded;
+window.nextOnboardingStep = nextOnboardingStep;
+window.skipOnboarding = skipOnboarding;
+window.handleNowTodoClick = handleNowTodoClick;

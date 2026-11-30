@@ -345,6 +345,9 @@ function startAdventure() {
   startBgmLoop();
   const lm = getJinanLandmark(stage);
   showToast(`${lm.badge} 출정!`);
+  if (typeof startOnboardingIfNeeded === 'function') {
+    startOnboardingIfNeeded();
+  }
   if (firstAdventureThiefPending && !isDungeonRaid) {
     firstAdventureThiefPending = false;
     setTimeout(() => {

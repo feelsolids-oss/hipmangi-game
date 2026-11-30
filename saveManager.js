@@ -40,6 +40,7 @@ function saveGameData(showBadgePulse = false) {
       lastLoginDateStr,
       unlockedHomeTier,
       welcomeBonusClaimed,
+      onboardingDone,
       firstAdventureThiefPending,
       displayedHomeTier,
       introComicSeen,
@@ -176,6 +177,7 @@ function loadGameData() {
     if (Number.isFinite(data.loginDays)) loginDays = Math.max(1, Math.floor(data.loginDays));
     if (typeof data.lastLoginDateStr === 'string') lastLoginDateStr = data.lastLoginDateStr;
     if (typeof data.welcomeBonusClaimed === 'boolean') welcomeBonusClaimed = data.welcomeBonusClaimed;
+    onboardingDone = (typeof data.onboardingDone === 'boolean') ? data.onboardingDone : false;
     if (typeof data.firstAdventureThiefPending === 'boolean') firstAdventureThiefPending = data.firstAdventureThiefPending;
     if (Number.isFinite(data.unlockedHomeTier)) {
       unlockedHomeTier = Math.max(0, Math.min(AGITE_HOMES.length - 1, data.unlockedHomeTier));
