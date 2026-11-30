@@ -11,6 +11,7 @@ const HERO_BUBBLE_SHOW_SEC = 10.0;
 const HERO_BUBBLE_GAP_SEC = 5.0;
 const HERO_BUBBLE_INTERVAL_SEC = HERO_BUBBLE_SHOW_SEC + HERO_BUBBLE_GAP_SEC;
 let heroBubbleCycleTimer = 0.8;
+let stageTimerSec = 0;
 
 function getBbqCost() {
   if (bbqPartyCount === 0) return 0; // First Jinan Black Pork BBQ tasting is FREE!
@@ -236,6 +237,7 @@ function startGinsengDungeon(freeTest = false) {
   spawnGinsengRaidBoss();
   startBgmLoop();
   showToast(`🧧 [진안 특산물 던전 Lv.${raidLevel}] 천년 홍삼 골렘 출현!!`);
+  trackEvent('dungeon_enter', { level: raidLevel });
   updateUI();
 }
 
@@ -329,6 +331,8 @@ function startAdventure() {
   raidTimeLeft = 0;
   stage = selectedStartStage;
   wave = 1;
+  stageTimerSec = 0;
+  trackEvent('battle_start', { stage: stage });
   hero.hp = getEffectiveMaxHp();
   document.getElementById('lobbyScreen').style.display = 'none';
   gameState = 'PLAYING';
@@ -481,6 +485,7 @@ function spawnWave() {
     document.getElementById('bossHpFill').style.width = '100%';
     document.getElementById('bossHud').classList.remove('hidden');
     document.getElementById('bossHud').classList.add('flex');
+    trackEvent('boss_enter', { stage: stage });
     playTone(140, 0.45, 'sawtooth', 0.08);
   }
   updateUI();
@@ -496,6 +501,7 @@ function buyUpgrade(key) {
   if (gold < u.cost) return;
   gold -= u.cost;
   u.lv++;
+  trackEvent('upgrade_buy', { type: key, lv: u.lv });
   playTone(580, 0.12, 'sine', 0.06);
 
   if (key === 'atk') {
@@ -526,6 +532,7 @@ function useEquippedSkill(slotIdx) {
 
   ensureAudio();
   sk.cd = sk.maxCd;
+  trackEvent('skill_use', { id: skillId });
   addFeverCharge(12);
 
   if (skillId === 'sherbet') {
@@ -816,6 +823,10 @@ function checkMonsterDeaths() {
       wave++;
       hero.hp = Math.min(effMaxHp, hero.hp + effMaxHp * 0.15);
     } else {
+      const clearedStage = stage;
+      const elapsedSec = Math.round(stageTimerSec * 10) / 10;
+      trackEvent('stage_clear', { stage: clearedStage, elapsed_sec: elapsedSec });
+      stageTimerSec = 0;
       stage++;
       if (stage > maxStage) {
         const prevMax = maxStage;
@@ -1029,6 +1040,7 @@ function stepGameFrame(now) {
 
   // Battle Simulation Update
   const dt = rawDt * gameSpeed;
+  if (!isDungeonRaid) stageTimerSec += rawDt;
 
   // Jinan Landmark Stage Gimmick every 16s during normal stages
   if (!isDungeonRaid) {
@@ -2101,6 +2113,7 @@ let isGameBooted = false;
 function bootGame() {
   if (isGameBooted) return;
   isGameBooted = true;
+  trackEvent('page_view');
   loadGameData();
   recordDailyLoginAttendance(false);
   // First time watching -> start at Cut 1 (0) of the 4-cut comic; returning -> show Main Title Poster (4)!

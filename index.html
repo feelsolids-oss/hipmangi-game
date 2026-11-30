@@ -235,6 +235,27 @@
       animation: tapBlink 1.3s ease-in-out infinite;
     }
   </style>
+  <!-- Google Analytics 4 (GA_ID를 실제 측정 ID로 교체) -->
+  <script>
+    const GA_ID = 'G-XXXXXXXXXX';
+    window.dataLayer = window.dataLayer || [];
+    function gtag() {
+      try {
+        window.dataLayer.push(arguments);
+      } catch (e) {}
+    }
+    try {
+      if (GA_ID && GA_ID !== 'G-XXXXXXXXXX') {
+        const s = document.createElement('script');
+        s.async = true;
+        s.src = 'https://www.googletagmanager.com/gtag/js?id=' + encodeURIComponent(GA_ID);
+        s.onerror = function () {};
+        document.head.appendChild(s);
+      }
+      gtag('js', new Date());
+      gtag('config', GA_ID, { send_page_view: false });
+    } catch (e) {}
+  </script>
 </head>
 <body class="flex items-center justify-center min-h-screen text-white">
 

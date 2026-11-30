@@ -3829,6 +3829,8 @@ function triggerRebirth() {
     return;
   }
   rebirthConfirmPending = false;
+  const prevStageBeforeRebirth = stage;
+  trackEvent('rebirth', { stage: prevStageBeforeRebirth, keys: reward });
   keys += reward;
 
   // Reset run stats like Kim Bong-sik Rebirth, keeping Keys, Artifacts, MaxStage & Skills
@@ -5464,3 +5466,18 @@ if (typeof IS_DEV !== 'undefined' && IS_DEV) {
     __injectDevTopBtn();
   }
 }
+
+
+function handleShareClick(place = 'lobby') {
+  try {
+    trackEvent('share_click', { place: place });
+    const url = 'https://feelsolids-oss.github.io/hipmangi-game/';
+    if (navigator && navigator.clipboard && typeof navigator.clipboard.writeText === 'function') {
+      navigator.clipboard.writeText(url).catch(function () {});
+    }
+    if (typeof showToast === 'function') {
+      showToast('🔗 공유 링크가 복사되었습니다!');
+    }
+  } catch (e) {}
+}
+window.handleShareClick = handleShareClick;

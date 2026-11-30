@@ -7,6 +7,29 @@
 // Polyfill for ctx.roundRect on older mobile WebViews / browsers
 const IS_DEV = new URLSearchParams(location.search).has('dev');
 
+function trackEvent(eventName, params = {}) {
+  try {
+    if (typeof eventName !== 'string' || !eventName) return;
+    const width = (typeof window !== 'undefined' && typeof window.innerWidth === 'number')
+      ? window.innerWidth
+      : ((typeof screen !== 'undefined' && typeof screen.width === 'number') ? screen.width : 1024);
+    const device = width < 500 ? 'mobile' : 'desktop';
+    const curMaxStage = (typeof maxStage === 'number' && Number.isFinite(maxStage)) ? maxStage : 1;
+    const payload = Object.assign({}, params, {
+      device: device,
+      max_stage: curMaxStage
+    });
+    if (typeof window !== 'undefined' && typeof window.gtag === 'function') {
+      window.gtag('event', eventName, payload);
+    } else if (typeof gtag === 'function') {
+      gtag('event', eventName, payload);
+    }
+  } catch (e) {
+    // Ignore analytics errors (e.g., ad-blockers or network failures)
+  }
+}
+
+
 if (typeof CanvasRenderingContext2D !== 'undefined' && !CanvasRenderingContext2D.prototype.roundRect) {
   CanvasRenderingContext2D.prototype.roundRect = function (x, y, w, h, r) {
     const radius = Math.min(typeof r === 'number' ? r : 0, Math.abs(w) / 2, Math.abs(h) / 2);
@@ -963,6 +986,7 @@ function recordDailyLoginAttendance(silent = false) {
   if (lastLoginDateStr !== today) {
     lastLoginDateStr = today;
     loginDays += 1;
+    trackEvent('daily_claim', { day: loginDays });
     if (!silent) {
       showToast(`📅 새날 출석 완료! 누적 접속 ${loginDays}일차 달성!`);
     }
