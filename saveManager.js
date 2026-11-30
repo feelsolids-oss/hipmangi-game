@@ -317,6 +317,7 @@ function loadGameData() {
 }
 
 function resetSaveData() {
+  if (!IS_DEV) return;
   try {
     localStorage.removeItem(SAVE_STORAGE_KEY);
   } catch (e) {}

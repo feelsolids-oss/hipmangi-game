@@ -364,6 +364,7 @@ function goToLobby() {
 
 
 function jumpToBoss() {
+  if (!IS_DEV) return;
   if (isDungeonRaid) {
     showToast('🧧 현재 특산물 보스(천년 홍삼 골렘) 전투 중입니다!');
     return;

@@ -4233,18 +4233,21 @@ function setSpeed(spd, btn) {
 }
 
 function toggleDev() {
+  if (!IS_DEV) return;
   const panel = document.getElementById('devPanel');
   panel.classList.toggle('hidden');
   panel.classList.toggle('flex');
 }
 
 function addTestGold() {
+  if (!IS_DEV) return;
   gold += 5000;
   showToast('💰 테스트 골드 +5,000G 지급!');
   updateUI();
 }
 
 function addTestKeys() {
+  if (!IS_DEV) return;
   keys += 10;
   showToast('🔑 테스트 황금 열쇠 +10개 지급!');
   updateUI();
@@ -4252,6 +4255,7 @@ function addTestKeys() {
 }
 
 function unlockStage50Test() {
+  if (!IS_DEV) return;
   maxStage = Math.max(maxStage, 51);
   stage = 51;
   selectedStartStage = 51;
@@ -4268,6 +4272,7 @@ function unlockStage50Test() {
 }
 
 function unlockCodexAndAutoTest() {
+  if (!IS_DEV) return;
   maxStage = Math.max(maxStage, AUTO_SKILL_UNLOCK_STAGE);
   stage = Math.max(stage, AUTO_SKILL_UNLOCK_STAGE);
   selectedStartStage = Math.max(selectedStartStage, AUTO_SKILL_UNLOCK_STAGE);
@@ -4576,6 +4581,7 @@ function unlockOrSelectHome(tier) {
 }
 
 function testNextHomeUpgrade() {
+  if (!IS_DEV) return;
   ensureAudio();
   if (unlockedHomeTier < AGITE_HOMES.length - 1) {
     unlockedHomeTier++;
@@ -4816,6 +4822,7 @@ function mergeAllWeapons() {
 }
 
 function testWeaponPulls() {
+  if (!IS_DEV) return;
   for (let i = 0; i < 10; i++) {
     const tier = rollSingleWeaponTier(false, i === 9 ? 2 : 0);
     const w = WEAPONS[WEAPON_ORDER[tier]];
@@ -5419,3 +5426,41 @@ function updateUI() {
 
 window.openAgiteRoom = openAgiteRoom;
 window.closeAgiteRoom = closeAgiteRoom;
+
+function simulateOfflineTest() {
+  if (!IS_DEV) return;
+  if (typeof openOfflineModal === 'function' && typeof calculateOfflineGold === 'function') {
+    const testSec = 3600;
+    const reward = calculateOfflineGold(testSec);
+    const addedTickets = (typeof MAX_DUNGEON_TICKETS !== 'undefined' ? MAX_DUNGEON_TICKETS : 3) - (typeof dungeonTickets !== 'undefined' ? dungeonTickets : 0);
+    if (typeof dungeonTickets !== 'undefined' && typeof MAX_DUNGEON_TICKETS !== 'undefined') dungeonTickets = MAX_DUNGEON_TICKETS;
+    openOfflineModal(testSec, reward, addedTickets);
+  }
+}
+
+
+if (typeof IS_DEV !== 'undefined' && IS_DEV) {
+  const __injectDevTopBtn = () => {
+    const topBar = document.getElementById('topBar');
+    if (topBar && !document.getElementById('devTopBtn')) {
+      const btn = document.createElement('button');
+      btn.id = 'devTopBtn';
+      btn.type = 'button';
+      btn.title = '실시간 테스트 도구';
+      btn.className = 'px-1.5 py-1 rounded-md text-[11px] bg-indigo-900/70 border border-indigo-500/60';
+      btn.textContent = '🛠️';
+      btn.onclick = () => toggleDev();
+      const lobbyBtn = topBar.querySelector('button[onclick="goToLobby()"]');
+      if (lobbyBtn && lobbyBtn.parentElement) {
+        lobbyBtn.parentElement.insertBefore(btn, lobbyBtn);
+      } else {
+        topBar.appendChild(btn);
+      }
+    }
+  };
+  if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', __injectDevTopBtn);
+  } else {
+    __injectDevTopBtn();
+  }
+}

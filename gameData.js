@@ -5,6 +5,8 @@
  * ============================================================================
  */
 // Polyfill for ctx.roundRect on older mobile WebViews / browsers
+const IS_DEV = new URLSearchParams(location.search).has('dev');
+
 if (typeof CanvasRenderingContext2D !== 'undefined' && !CanvasRenderingContext2D.prototype.roundRect) {
   CanvasRenderingContext2D.prototype.roundRect = function (x, y, w, h, r) {
     const radius = Math.min(typeof r === 'number' ? r : 0, Math.abs(w) / 2, Math.abs(h) / 2);
