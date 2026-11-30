@@ -3507,6 +3507,45 @@ function updateStartStageDisplay() {
 }
 
 
+
+const AGITE_ROOM_META = {
+  quest:     { title: '📜 퀘스트방', sub: '자동 알바 수익 & 아지트 방문객·목표 미션' },
+  upgrade:   { title: '⚔️ 강화방', sub: '기본 스탯·필살기 쿨감 강화 & 대장간/옷장' },
+  companion: { title: '🧚 동료방', sub: '최대 5마리 정예 펫 소환·교대·강화' },
+  artifact:  { title: '🏺 유물방', sub: '환생해도 유지되는 영구 보물 강화' },
+  rebirth:   { title: '🔄 환생방', sub: '1층 복귀 후 황금 편자 열쇠 정산' }
+};
+
+function openAgiteRoom(tab) {
+  ensureAudio();
+  currentAgiteTab = tab;
+  rebirthConfirmPending = false;
+  const modal = document.getElementById('agiteRoomModal');
+  const titleEl = document.getElementById('agiteRoomTitle');
+  const subEl = document.getElementById('agiteRoomSubtitle');
+  const goldEl = document.getElementById('agiteRoomGoldBadge');
+  const meta = AGITE_ROOM_META[tab] || AGITE_ROOM_META.quest;
+  if (titleEl) titleEl.textContent = meta.title;
+  if (subEl) subEl.textContent = meta.sub;
+  if (goldEl) goldEl.textContent = `💰 ${gold.toLocaleString()} · 🔑 ${keys}`;
+  if (modal) {
+    modal.classList.remove('hidden');
+    modal.classList.add('flex');
+  }
+  playTone(540, 0.08, 'triangle', 0.05);
+  renderAgiteTab(true);
+}
+
+function closeAgiteRoom() {
+  const modal = document.getElementById('agiteRoomModal');
+  if (modal) {
+    modal.classList.add('hidden');
+    modal.classList.remove('flex');
+  }
+  rebirthConfirmPending = false;
+  updateUI();
+}
+
 function switchAgiteTab(tab) {
   currentAgiteTab = tab;
   rebirthConfirmPending = false;
@@ -3826,9 +3865,14 @@ function triggerRebirth() {
 }
 
 function getActiveTabContainer() {
-  return gameState === 'LOBBY'
-    ? document.getElementById('agiteTabContent')
-    : document.getElementById('battleTabContent');
+  if (gameState === 'LOBBY') {
+    const roomModal = document.getElementById('agiteRoomModal');
+    if (roomModal && !roomModal.classList.contains('hidden')) {
+      return document.getElementById('agiteRoomBody');
+    }
+    return document.getElementById('agiteTabContent');
+  }
+  return document.getElementById('battleTabContent');
 }
 
 function renderAgiteTab(rebuild = false) {
@@ -5202,6 +5246,10 @@ function updateUI() {
   const moveReadyDot = document.getElementById('agiteMoveReadyDot');
 
   if (sModalGold) sModalGold.textContent = `💰 ${gold.toLocaleString()}`;
+  const roomGoldBadge = document.getElementById('agiteRoomGoldBadge');
+  if (roomGoldBadge) roomGoldBadge.textContent = `💰 ${gold.toLocaleString()} · 🔑 ${keys}`;
+  const roomCompBadge = document.getElementById('lobbyRoomCompBadge');
+  if (roomCompBadge) roomCompBadge.textContent = `출전 ${getActiveCompanionsList().length}/${MAX_ACTIVE_COMPANIONS}`;
   if (homeBadgeText) {
     const shownHome = AGITE_HOMES[displayedHomeTier] || AGITE_HOMES[0];
     homeBadgeText.textContent = `${shownHome.icon} ${shownHome.shortName}`;

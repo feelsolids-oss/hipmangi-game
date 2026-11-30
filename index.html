@@ -301,38 +301,38 @@
         </div>
       </div>
 
-      <!-- 2. Interactive Rooftop Hideout (옥탑방 아지트 캔버스 & 개그 말풍선) -->
-      <div class="relative w-full h-[195px] sm:h-[210px] bg-[#162038] border-b-2 border-slate-800 overflow-hidden flex-shrink-0 cursor-pointer" onclick="tapAgiteHero(event)">
+      <!-- 2. Spacious Rooftop Hideout Stage (깔끔한 옥탑방 캔버스 & 개그 말풍선) -->
+      <div class="relative w-full h-[250px] sm:h-[275px] bg-[#162038] border-b-2 border-slate-800 overflow-hidden flex-shrink-0 cursor-pointer" onclick="tapAgiteHero(event)">
         <canvas id="lobbyCanvas"></canvas>
 
         <!-- Hideout Sign Badge & Move/Upgrade Button -->
-        <div class="absolute top-2.5 left-2.5 right-2.5 flex items-center justify-between pointer-events-none">
-          <div class="flex items-center gap-1.5 bg-slate-950/80 border border-slate-700/80 px-2.5 py-1 rounded-full shadow">
-            <span id="agiteHomeBadgeText" class="text-[11px] font-black text-amber-300">⛺ Lv.1 옥탑방 캠프</span>
-            <span class="text-[10px] text-slate-400 font-bold hidden sm:inline">· 터치 용돈!</span>
+        <div class="absolute top-3 left-3 right-3 flex items-center justify-between pointer-events-none">
+          <div class="flex items-center gap-1.5 bg-slate-950/85 border border-slate-700/80 px-3 py-1 rounded-full shadow">
+            <span id="agiteHomeBadgeText" class="text-xs font-black text-amber-300">⛺ Lv.1 옥탑방 캠프</span>
+            <span class="text-[10px] text-slate-400 font-bold">· 터치 용돈!</span>
           </div>
-          <button onclick="event.stopPropagation(); openHomeModal();" class="pointer-events-auto px-2.5 py-1 rounded-full bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-500 hover:to-teal-500 border border-emerald-300/60 text-[11px] font-black text-white shadow-lg flex items-center gap-1 cursor-pointer">
+          <button onclick="event.stopPropagation(); openHomeModal();" class="pointer-events-auto px-3 py-1 rounded-full bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-500 hover:to-teal-500 border border-emerald-300/60 text-xs font-black text-white shadow-lg flex items-center gap-1 cursor-pointer">
             <span>🏠 이사·승급</span>
             <span id="agiteMoveReadyDot" class="hidden w-2 h-2 rounded-full bg-amber-300 animate-ping"></span>
           </button>
         </div>
 
         <!-- Witty Kim Bong-sik Style Speech Bubble -->
-        <div id="speechBubble" class="speech-bubble pointer-events-none absolute top-10 left-1/2 -translate-x-1/2 bg-amber-100 text-slate-900 border-2 border-slate-900 px-3 py-1 rounded-2xl text-[11px] sm:text-xs font-black shadow-lg whitespace-nowrap max-w-[90%] truncate">
+        <div id="speechBubble" class="speech-bubble pointer-events-none absolute top-12 left-1/2 -translate-x-1/2 bg-amber-100 text-slate-900 border-2 border-slate-900 px-3.5 py-1 rounded-2xl text-xs font-black shadow-lg whitespace-nowrap max-w-[90%] truncate">
           "오늘도 당근값 벌러 출근해볼까... 히이잉~"
         </div>
       </div>
 
-      <!-- 3. Quick Stage Selector & Departure Action Bar -->
-      <div class="bg-[#1b2233] px-3 py-2 border-b border-slate-800 flex flex-col gap-1.5 flex-shrink-0">
+      <!-- 3. Clean Departure & Quick Event Bar -->
+      <div class="bg-[#1b2233] px-3.5 py-2.5 border-b border-slate-800 flex flex-col gap-2 flex-shrink-0">
         <div class="flex items-center justify-between gap-2">
-          <div class="flex items-center gap-1 bg-slate-900/90 px-2 py-1.5 rounded-xl border border-slate-700/80">
-            <button onclick="stepStartStage(-1)" class="w-6 h-6 rounded-lg bg-slate-800 hover:bg-slate-700 text-amber-300 font-black text-xs">◀</button>
-            <div class="px-1.5 text-center min-w-[106px]">
+          <div class="flex items-center gap-1 bg-slate-900/95 px-2.5 py-1.5 rounded-xl border border-slate-700/80">
+            <button onclick="stepStartStage(-1)" class="w-6 h-6 rounded-lg bg-slate-800 hover:bg-slate-700 text-amber-300 font-black text-xs cursor-pointer">◀</button>
+            <div class="px-2 text-center min-w-[108px]">
               <div id="selectedStageLabel" class="text-xs font-black text-white leading-tight">1층 · 마이산 쌍봉</div>
               <div id="selectedStageBossLabel" class="text-[10px] font-bold text-amber-300 leading-tight">보스: 거대 퓨마</div>
             </div>
-            <button onclick="stepStartStage(1)" class="w-6 h-6 rounded-lg bg-slate-800 hover:bg-slate-700 text-amber-300 font-black text-xs">▶</button>
+            <button onclick="stepStartStage(1)" class="w-6 h-6 rounded-lg bg-slate-800 hover:bg-slate-700 text-amber-300 font-black text-xs cursor-pointer">▶</button>
           </div>
 
           <button onclick="startAdventure()" class="game-btn-orange flex-1 py-2.5 px-3 rounded-xl text-sm font-black text-white flex items-center justify-center gap-1 cursor-pointer">
@@ -340,59 +340,106 @@
           </button>
         </div>
 
-        <!-- Jinan Specialty Daily Dungeon Entry Bar (천년 홍삼 골렘 요일 던전) -->
-        <div class="flex items-center justify-between gap-2 bg-gradient-to-r from-rose-950/90 via-red-950/80 to-amber-950/80 px-2.5 py-1.5 rounded-xl border border-rose-500/40">
-          <div class="min-w-0">
-            <div class="flex items-center gap-1.5">
-              <span class="text-[11px] font-black text-rose-200 truncate">🧧 진안 특산물 던전: 천년 홍삼 골렘</span>
-              <span id="lobbyGinsengBuffBadge" class="text-[10px] font-extrabold px-1.5 py-0.5 rounded bg-amber-500/20 text-amber-300 border border-amber-400/30 whitespace-nowrap">원기 Lv.0</span>
-            </div>
-            <div id="lobbyDungeonDesc" class="text-[10px] text-rose-300/90 truncate">처치 시 🔑열쇠 + 대량 골드 + 영구 홍삼 원기(공·체 +15%)</div>
-          </div>
-          <button id="lobbyDungeonBtn" onclick="startGinsengDungeon()" class="game-btn-meteor px-2.5 py-1.5 rounded-lg text-[11px] font-black text-white whitespace-nowrap cursor-pointer">
-            🎫 입장 (3/3)
+        <div class="grid grid-cols-2 gap-2">
+          <button id="lobbyDungeonBtn" onclick="startGinsengDungeon()" class="game-btn-meteor py-2 px-2.5 rounded-xl text-xs font-black text-white flex items-center justify-between gap-1 cursor-pointer">
+            <span class="truncate">🧧 홍삼던전</span>
+            <span class="text-[10px] bg-black/35 px-1.5 py-0.5 rounded-md whitespace-nowrap">3/3</span>
+          </button>
+          <button id="lobbyBbqBtn" onclick="activateBlackPorkBbq()" class="game-btn-gold py-2 px-2.5 rounded-xl text-xs font-black flex items-center justify-between gap-1 cursor-pointer">
+            <span class="truncate">🍖 흑돼지BBQ</span>
+            <span id="lobbyBbqTimerBadge" class="text-[10px] bg-black/20 px-1.5 py-0.5 rounded-md whitespace-nowrap">무료!</span>
           </button>
         </div>
-
-        <!-- Jinan Black Pork Rooftop BBQ Party Buff Bar (옥탑방 진안 흑돼지 바비큐 버프) -->
-        <div class="flex items-center justify-between gap-2 bg-gradient-to-r from-amber-950/90 via-orange-950/85 to-stone-900/90 px-2.5 py-1.5 rounded-xl border border-amber-500/40">
-          <div class="min-w-0">
-            <div class="flex items-center gap-1.5">
-              <span class="text-[11px] font-black text-amber-200 truncate">🍖 옥탑방 진안 흑돼지 바비큐 파티</span>
-              <span id="lobbyBbqTimerBadge" class="text-[10px] font-extrabold px-1.5 py-0.5 rounded bg-slate-800 text-slate-300 border border-slate-600/50 whitespace-nowrap">불판 대기중</span>
-            </div>
-            <div class="text-[10px] text-amber-300/90 truncate">10분간 공격력 +50% · 골드 +50% · 공속UP · 체력재생!</div>
-          </div>
-          <button id="lobbyBbqBtn" onclick="activateBlackPorkBbq()" class="game-btn-gold px-2.5 py-1.5 rounded-lg text-[11px] font-black whitespace-nowrap cursor-pointer">
-            🍖 무료 시식!
-          </button>
+        <div class="flex items-center justify-between text-[10px] text-slate-400 px-0.5">
+          <span id="lobbyGinsengBuffBadge" class="text-amber-300 font-bold">원기 Lv.0 (+0%)</span>
+          <span id="lobbyDungeonDesc" class="truncate ml-2">홍삼골렘 토벌 시 🔑열쇠 & 영구 버프</span>
         </div>
       </div>
 
-      <!-- 4. Kim Bong-sik 5-Tab Navigation Bar -->
-      <div class="grid grid-cols-5 bg-[#111622] border-b border-slate-800 text-[11px] font-extrabold flex-shrink-0">
-        <button onclick="switchAgiteTab('quest')" id="agiteTabBtn_quest" class="py-2.5 border-b-2 border-amber-400 text-amber-300 bg-slate-800/60 transition">
-          📜 퀘스트
-        </button>
-        <button onclick="switchAgiteTab('upgrade')" id="agiteTabBtn_upgrade" class="py-2.5 border-b-2 border-transparent text-slate-400 hover:text-slate-200 transition">
-          ⚔️ 강화
-        </button>
-        <button onclick="switchAgiteTab('companion')" id="agiteTabBtn_companion" class="py-2.5 border-b-2 border-transparent text-slate-400 hover:text-slate-200 transition">
-          🧚 동료
-        </button>
-        <button onclick="switchAgiteTab('artifact')" id="agiteTabBtn_artifact" class="py-2.5 border-b-2 border-transparent text-slate-400 hover:text-slate-200 transition">
-          🏺 유물
-        </button>
-        <button onclick="switchAgiteTab('rebirth')" id="agiteTabBtn_rebirth" class="py-2.5 border-b-2 border-transparent text-slate-400 hover:text-slate-200 transition">
-          🔄 환생
-        </button>
-      </div>
+      <!-- 4. Dedicated Room Door Hub (퀘스트방 / 강화방 / 무기뽑기방 / 동료방 / 유물·환생방) -->
+      <div class="flex-1 bg-[#141925] p-3.5 flex flex-col justify-between gap-2.5 overflow-y-auto">
+        <div class="flex items-center justify-between px-0.5">
+          <span class="text-xs font-black text-slate-200">🚪 이동할 방을 선택하세요</span>
+          <span class="text-[10px] font-bold text-slate-400">방마다 전용 화면으로 열립니다</span>
+        </div>
 
-      <!-- 5. Dynamic Tab Content Area -->
-      <div id="agiteTabContent" class="flex-1 overflow-y-auto p-3 flex flex-col gap-2 bg-[#161c29]">
-        <!-- Populated dynamically via renderAgiteTab() -->
+        <div class="grid grid-cols-2 gap-2.5 flex-1">
+          <button onclick="openAgiteRoom('quest')" class="group bg-[#1e2638] hover:bg-[#253047] border border-slate-700/80 hover:border-amber-400/70 rounded-2xl p-3 flex flex-col items-start justify-between text-left transition cursor-pointer shadow">
+            <div class="flex items-center justify-between w-full">
+              <span class="text-2xl">📜</span>
+              <span class="text-[10px] font-black px-2 py-0.5 rounded-full bg-amber-500/15 text-amber-300">알바·미션</span>
+            </div>
+            <div>
+              <div class="text-sm font-black text-white group-hover:text-amber-300 transition">퀘스트방</div>
+              <div class="text-[10px] text-slate-400 mt-0.5">자동 알바 수익 & 목표 달성 보상</div>
+            </div>
+          </button>
+
+          <button onclick="openAgiteRoom('upgrade')" class="group bg-[#1e2638] hover:bg-[#253047] border border-slate-700/80 hover:border-cyan-400/70 rounded-2xl p-3 flex flex-col items-start justify-between text-left transition cursor-pointer shadow">
+            <div class="flex items-center justify-between w-full">
+              <span class="text-2xl">⚔️</span>
+              <span class="text-[10px] font-black px-2 py-0.5 rounded-full bg-cyan-500/15 text-cyan-300">스탯·필살기</span>
+            </div>
+            <div>
+              <div class="text-sm font-black text-white group-hover:text-cyan-300 transition">강화방</div>
+              <div class="text-[10px] text-slate-400 mt-0.5">공격·공속·체력 및 필살기 쿨감 강화</div>
+            </div>
+          </button>
+
+          <button onclick="openWeaponModal()" class="group bg-[#1e2638] hover:bg-[#253047] border border-slate-700/80 hover:border-orange-400/70 rounded-2xl p-3 flex flex-col items-start justify-between text-left transition cursor-pointer shadow">
+            <div class="flex items-center justify-between w-full">
+              <span class="text-2xl">🔨</span>
+              <span class="text-[10px] font-black px-2 py-0.5 rounded-full bg-orange-500/15 text-orange-300">뽑기·합성</span>
+            </div>
+            <div>
+              <div class="text-sm font-black text-white group-hover:text-orange-300 transition">무기뽑기방</div>
+              <div class="text-[10px] text-slate-400 mt-0.5">무기 소환, 3합성 및 탄환 이펙트</div>
+            </div>
+          </button>
+
+          <button onclick="openAgiteRoom('companion')" class="group bg-[#1e2638] hover:bg-[#253047] border border-slate-700/80 hover:border-emerald-400/70 rounded-2xl p-3 flex flex-col items-start justify-between text-left transition cursor-pointer shadow">
+            <div class="flex items-center justify-between w-full">
+              <span class="text-2xl">🧚</span>
+              <span id="lobbyRoomCompBadge" class="text-[10px] font-black px-2 py-0.5 rounded-full bg-emerald-500/15 text-emerald-300">출전 0/5</span>
+            </div>
+            <div>
+              <div class="text-sm font-black text-white group-hover:text-emerald-300 transition">동료방</div>
+              <div class="text-[10px] text-slate-400 mt-0.5">최대 5마리 정예 펫 소환·교대·강화</div>
+            </div>
+          </button>
+        </div>
+
+        <div class="grid grid-cols-2 gap-2">
+          <button onclick="openAgiteRoom('artifact')" class="bg-[#1b2234] hover:bg-[#232c42] border border-slate-700/70 hover:border-amber-400/60 rounded-xl py-2.5 px-3 flex items-center justify-center gap-2 text-xs font-black text-amber-200 transition cursor-pointer">
+            <span>🏺 유물방</span>
+          </button>
+          <button onclick="openAgiteRoom('rebirth')" class="bg-[#1b2234] hover:bg-[#232c42] border border-slate-700/70 hover:border-rose-400/60 rounded-xl py-2.5 px-3 flex items-center justify-center gap-2 text-xs font-black text-rose-200 transition cursor-pointer">
+            <span>🔄 환생방</span>
+          </button>
+        </div>
       </div>
     </div>
+
+    <!-- ==================== DEDICATED AGITE ROOM MODAL (퀘스트·강화·동료·유물·환생 개별 방) ==================== -->
+    <div id="agiteRoomModal" class="hidden absolute inset-0 z-40 bg-slate-950/85 backdrop-blur-sm flex-col justify-between p-3.5">
+      <div class="bg-[#1b2232] border border-amber-400/50 rounded-2xl p-3.5 flex flex-col h-full max-h-[800px] shadow-2xl overflow-hidden">
+        <div class="flex items-center justify-between border-b border-slate-700/80 pb-2.5 gap-2">
+          <div class="min-w-0">
+            <h2 id="agiteRoomTitle" class="text-base font-black text-white truncate">📜 퀘스트방</h2>
+            <p id="agiteRoomSubtitle" class="text-[11px] text-slate-400 mt-0.5 truncate">자동 알바 진행 및 목표 미션 보상</p>
+          </div>
+          <div class="flex items-center gap-1.5 flex-shrink-0">
+            <span id="agiteRoomGoldBadge" class="text-[11px] font-black px-2 py-0.5 rounded-full bg-slate-900 text-amber-300 border border-slate-700">💰 0</span>
+            <button onclick="closeAgiteRoom()" class="w-8 h-8 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-300 font-black text-sm cursor-pointer">✕</button>
+          </div>
+        </div>
+        <div id="agiteRoomBody" class="flex-1 overflow-y-auto py-2.5 flex flex-col gap-2 pr-0.5"></div>
+        <button onclick="closeAgiteRoom()" class="game-btn-blue w-full py-2.5 rounded-xl text-sm font-black text-white mt-2 cursor-pointer">
+          🚪 대기실로 돌아가기
+        </button>
+      </div>
+    </div>
+
     <!-- ==================== SKILL LOADOUT MODAL (PICK 2 OF 5 + COOLDOWN UPGRADE) ==================== -->
     <div id="skillModal" class="hidden absolute inset-0 z-40 bg-slate-950/85 backdrop-blur-sm flex-col justify-between p-4">
       <div class="bg-[#1b2232] border border-slate-700 rounded-2xl p-3.5 flex flex-col h-full max-h-[780px] shadow-2xl overflow-hidden">
