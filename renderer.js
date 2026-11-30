@@ -5416,3 +5416,6 @@ function updateUI() {
     }
   }
 }
+
+window.openAgiteRoom = openAgiteRoom;
+window.closeAgiteRoom = closeAgiteRoom;
