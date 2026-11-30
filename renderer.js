@@ -5653,38 +5653,55 @@ function computeNowTodoState() {
 }
 
 function updateNowTodoBar() {
-  const bar = document.getElementById('nowTodoBar');
-  const txt = document.getElementById('nowTodoText');
-  const badge = document.getElementById('nowTodoActionBadge');
-  if (!bar || !txt || !badge) return;
+  try {
+    const bar = document.getElementById('nowTodoBar');
+    const txt = document.getElementById('nowTodoText');
+    const badge = document.getElementById('nowTodoActionBadge');
+    if (!bar || !txt || !badge) return;
 
-  const state = computeNowTodoState();
-  currentNowTodoAction = state.action;
-  if (txt.textContent !== state.text) txt.textContent = state.text;
-  if (badge.textContent !== state.badge) badge.textContent = state.badge;
+    const state = computeNowTodoState();
+    currentNowTodoAction = state.action;
+    if (txt.textContent !== state.text) txt.textContent = state.text;
+    if (badge.textContent !== state.badge) badge.textContent = state.badge;
+  } catch (e) {
+    console.warn('updateNowTodoBar skipped:', e);
+  }
 }
 
 function handleNowTodoClick() {
-  ensureAudio();
-  playTone(560, 0.08, 'triangle', 0.05);
-  if (currentNowTodoAction === 'upgrade') {
-    switchAgiteTab('upgrade');
-    const panel = document.getElementById('battleTabContent');
-    if (panel) panel.scrollTop = 0;
-  } else if (currentNowTodoAction === 'boss') {
-    if (equippedSkills[0] && SKILLS[equippedSkills[0]] && SKILLS[equippedSkills[0]].cd <= 0) {
-      useEquippedSkill(0);
-    } else if (equippedSkills[1] && SKILLS[equippedSkills[1]] && SKILLS[equippedSkills[1]].cd <= 0) {
-      useEquippedSkill(1);
-    } else {
-      openSkillModal();
+  try {
+    if (typeof ensureAudio === 'function') ensureAudio();
+    if (typeof playTone === 'function') playTone(560, 0.08, 'triangle', 0.05);
+
+    const latestState = (typeof computeNowTodoState === 'function')
+      ? computeNowTodoState()
+      : { action: currentNowTodoAction || 'upgrade' };
+    const act = latestState.action || currentNowTodoAction || 'upgrade';
+    currentNowTodoAction = act;
+
+    if (act === 'upgrade') {
+      if (typeof switchAgiteTab === 'function') switchAgiteTab('upgrade');
+      const panel = document.getElementById('battleTabContent');
+      if (panel) panel.scrollTop = 0;
+    } else if (act === 'boss') {
+      const s0 = equippedSkills && equippedSkills[0];
+      const s1 = equippedSkills && equippedSkills[1];
+      if (s0 && SKILLS[s0] && SKILLS[s0].cd <= 0 && typeof useEquippedSkill === 'function') {
+        useEquippedSkill(0);
+      } else if (s1 && SKILLS[s1] && SKILLS[s1].cd <= 0 && typeof useEquippedSkill === 'function') {
+        useEquippedSkill(1);
+      } else if (typeof openSkillModal === 'function') {
+        openSkillModal();
+      }
+    } else if (act === 'quest') {
+      if (typeof switchAgiteTab === 'function') switchAgiteTab('quest');
+      const panel = document.getElementById('battleTabContent');
+      if (panel) panel.scrollTop = 0;
+    } else if (act === 'codex') {
+      if (typeof openCodexModal === 'function') openCodexModal();
     }
-  } else if (currentNowTodoAction === 'quest') {
-    switchAgiteTab('quest');
-    const panel = document.getElementById('battleTabContent');
-    if (panel) panel.scrollTop = 0;
-  } else if (currentNowTodoAction === 'codex') {
-    openCodexModal();
+  } catch (e) {
+    console.error('handleNowTodoClick error recovered:', e);
   }
 }
 
@@ -5750,6 +5767,7 @@ function recordWeeklyBossDamage(dmg) {
 }
 
 function buildDailyAndWeeklyQuestTopHtml() {
+  try {
   syncDailyAndWeeklyResets(true);
   const selectedMissions = getSelectedDailyMissions();
   const wbStatus = getWeeklyBossTierStatus();
@@ -5824,6 +5842,11 @@ function buildDailyAndWeeklyQuestTopHtml() {
   `;
 }
 
+  } catch (e) {
+    console.warn('buildDailyAndWeeklyQuestTopHtml fallback:', e);
+    return '';
+  }
+}
 window.claimDailyMission = claimDailyMission;
 window.startWeeklyBossChallenge = startWeeklyBossChallenge;
 window.claimWeeklyBossReward = claimWeeklyBossReward;
