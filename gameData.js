@@ -1619,3 +1619,260 @@ let shockwaves = [];
 let particles = [];
 let damageTexts = [];
 
+
+
+// ==================== 📅 KST DAILY MISSIONS (12-POOL -> 3/DAY) & WEEKLY BOSS (MON 00:00 KST) ====================
+function getKstNowDate() {
+  const now = new Date();
+  const utcMs = now.getTime() + now.getTimezoneOffset() * 60000;
+  return new Date(utcMs + 9 * 3600000);
+}
+
+function getKstDateStr() {
+  const k = getKstNowDate();
+  return `${k.getFullYear()}-${String(k.getMonth() + 1).padStart(2, '0')}-${String(k.getDate()).padStart(2, '0')}`;
+}
+
+function getKstWeekStartMondayStr() {
+  const k = getKstNowDate();
+  const day = k.getDay(); // 0=Sun, 1=Mon, ...
+  const diffToMon = (day + 6) % 7;
+  const mon = new Date(k.getFullYear(), k.getMonth(), k.getDate() - diffToMon);
+  return `${mon.getFullYear()}-${String(mon.getMonth() + 1).padStart(2, '0')}-${String(mon.getDate()).padStart(2, '0')}`;
+}
+
+const DAILY_MISSION_POOL = [
+  { id: 'dm_kill_100',     icon: '🐺', title: '몬스터 100마리 처치',      statKey: 'kills',      target: 100,   keyReward: 1, goldReward: 300 },
+  { id: 'dm_skill_5',      icon: '☄️', title: '필살기 5회 발동',          statKey: 'skills',     target: 5,     keyReward: 1, goldReward: 250 },
+  { id: 'dm_stage_2',      icon: '⛰️', title: '던전 2층 이상 돌파',      statKey: 'stages',     target: 2,     keyReward: 2, goldReward: 500 },
+  { id: 'dm_tap_50',       icon: '👆', title: '화면·비트 탭 50회',        statKey: 'taps',       target: 50,    keyReward: 1, goldReward: 220 },
+  { id: 'dm_spend_5000',   icon: '💰', title: '골드 5,000 소비',          statKey: 'goldSpent',  target: 5000,  keyReward: 2, goldReward: 600 },
+  { id: 'dm_upgrade_8',    icon: '⚔️', title: '스탯 강화 8회 진행',       statKey: 'upgrades',   target: 8,     keyReward: 1, goldReward: 350 },
+  { id: 'dm_dungeon_1',    icon: '🧧', title: '홍삼던전 1회 입장',        statKey: 'dungeons',   target: 1,     keyReward: 2, goldReward: 450 },
+  { id: 'dm_bbq_1',        icon: '🍖', title: '흑돼지BBQ 파티 1회 발동', statKey: 'bbqs',       target: 1,     keyReward: 1, goldReward: 300 },
+  { id: 'dm_pet_1',        icon: '🧚', title: '동료 소환·강화 1회',      statKey: 'pets',       target: 1,     keyReward: 1, goldReward: 320 },
+  { id: 'dm_gacha_3',      icon: '🔨', title: '무기 뽑기 3회 진행',       statKey: 'gachas',     target: 3,     keyReward: 1, goldReward: 380 },
+  { id: 'dm_rebirth_1',    icon: '🔄', title: '환생 1회 완료',            statKey: 'rebirths',   target: 1,     keyReward: 2, goldReward: 700 },
+  { id: 'dm_codex_1',      icon: '📖', title: '도감·미션 보상 1회 수령',  statKey: 'codexClaims',target: 1,     keyReward: 1, goldReward: 280 }
+];
+
+let dailyLastResetDate = '';
+let dailyMaxObservedDate = '';
+let dailySelectedIds = [];
+let dailyStats = {
+  kills: 0,
+  skills: 0,
+  stages: 0,
+  taps: 0,
+  goldSpent: 0,
+  upgrades: 0,
+  dungeons: 0,
+  bbqs: 0,
+  pets: 0,
+  gachas: 0,
+  rebirths: 0,
+  codexClaims: 0
+};
+let dailyClaimedIds = [];
+
+// Weekly Boss state (resets every Monday 00:00 KST, 3 attempts/day)
+const WEEKLY_BOSS_MAX_HP = 50000;
+const WEEKLY_BOSS_DAILY_LIMIT = 3;
+let weeklyResetKey = '';
+let weeklyMaxObservedWeek = '';
+let weeklyDailyAttemptDate = '';
+let weeklyAttemptsLeft = WEEKLY_BOSS_DAILY_LIMIT;
+let weeklyBossMaxDamage = 0;
+let weeklyRewardClaimed = { join: false, half: false, defeat: false };
+let isWeeklyBossBattle = false;
+let weeklyBossDamageThisRun = 0;
+
+function pickThreeDailyMissionIds(dateStr) {
+  let seed = 0;
+  for (let i = 0; i < dateStr.length; i++) {
+    seed = (seed * 31 + dateStr.charCodeAt(i)) >>> 0;
+  }
+  const indices = DAILY_MISSION_POOL.map((_, idx) => idx);
+  for (let i = indices.length - 1; i > 0; i--) {
+    seed = (seed * 1664525 + 1013904223) >>> 0;
+    const j = seed % (i + 1);
+    const tmp = indices[i];
+    indices[i] = indices[j];
+    indices[j] = tmp;
+  }
+  return indices.slice(0, 3).map(idx => DAILY_MISSION_POOL[idx].id);
+}
+
+function resetDailyStatsAndClaims(dateStr) {
+  dailyLastResetDate = dateStr;
+  if (!dailyMaxObservedDate || dateStr > dailyMaxObservedDate) {
+    dailyMaxObservedDate = dateStr;
+  }
+  dailySelectedIds = pickThreeDailyMissionIds(dateStr);
+  dailyStats = {
+    kills: 0,
+    skills: 0,
+    stages: 0,
+    taps: 0,
+    goldSpent: 0,
+    upgrades: 0,
+    dungeons: 0,
+    bbqs: 0,
+    pets: 0,
+    gachas: 0,
+    rebirths: 0,
+    codexClaims: 0
+  };
+  dailyClaimedIds = [];
+}
+
+function resetWeeklyBossForWeek(weekMonStr) {
+  weeklyResetKey = weekMonStr;
+  if (!weeklyMaxObservedWeek || weekMonStr > weeklyMaxObservedWeek) {
+    weeklyMaxObservedWeek = weekMonStr;
+  }
+  weeklyBossMaxDamage = 0;
+  weeklyRewardClaimed = { join: false, half: false, defeat: false };
+}
+
+function syncDailyAndWeeklyResets(silent = false) {
+  const todayKst = getKstDateStr();
+  const weekMonKst = getKstWeekStartMondayStr();
+
+  // Monotonic date guard: rolling clock backward (< dailyMaxObservedDate) never triggers reset or duplicate rewards
+  if (!dailyMaxObservedDate) {
+    dailyMaxObservedDate = todayKst;
+  } else if (todayKst > dailyMaxObservedDate) {
+    dailyMaxObservedDate = todayKst;
+  }
+
+  if (!dailyLastResetDate) {
+    resetDailyStatsAndClaims(todayKst);
+  } else if (todayKst > dailyLastResetDate) {
+    resetDailyStatsAndClaims(todayKst);
+    if (!silent && typeof showToast === 'function') {
+      showToast('🌅 새로운 하루(00:00 KST)! 오늘의 일일 미션 3종이 갱신되었습니다!');
+    }
+  } else if (!Array.isArray(dailySelectedIds) || dailySelectedIds.length !== 3) {
+    dailySelectedIds = pickThreeDailyMissionIds(dailyLastResetDate || todayKst);
+  }
+
+  if (!weeklyMaxObservedWeek) {
+    weeklyMaxObservedWeek = weekMonKst;
+  } else if (weekMonKst > weeklyMaxObservedWeek) {
+    weeklyMaxObservedWeek = weekMonKst;
+  }
+
+  if (!weeklyResetKey) {
+    resetWeeklyBossForWeek(weekMonKst);
+  } else if (weekMonKst > weeklyResetKey) {
+    resetWeeklyBossForWeek(weekMonKst);
+    if (!silent && typeof showToast === 'function') {
+      showToast('👑 주간 보스 리셋(월요일 00:00 KST)! 새 주간 보스 보상에 도전하세요!');
+    }
+  }
+
+  // Daily 3-attempt recharge for Weekly Boss (monotonic per KST date)
+  if (weeklyDailyAttemptDate !== todayKst) {
+    if (!weeklyDailyAttemptDate || todayKst > weeklyDailyAttemptDate) {
+      weeklyDailyAttemptDate = todayKst;
+      weeklyAttemptsLeft = WEEKLY_BOSS_DAILY_LIMIT;
+    }
+  }
+}
+
+function getSelectedDailyMissions() {
+  syncDailyAndWeeklyResets(true);
+  const ids = (Array.isArray(dailySelectedIds) && dailySelectedIds.length === 3)
+    ? dailySelectedIds
+    : pickThreeDailyMissionIds(dailyLastResetDate || getKstDateStr());
+  return ids.map(id => DAILY_MISSION_POOL.find(m => m.id === id)).filter(Boolean);
+}
+
+function getDailyMissionProgress(mission) {
+  if (!mission) return 0;
+  if (mission.id === 'dm_stage_2') {
+    return Math.max(dailyStats.stages || 0, Math.max(stage, maxStage) >= 2 ? 2 : 0);
+  }
+  return Math.max(0, Number(dailyStats[mission.statKey] || 0));
+}
+
+function recordDailyProgress(statKey, amount = 1) {
+  syncDailyAndWeeklyResets(true);
+  if (!statKey || typeof amount !== 'number' || !Number.isFinite(amount) || amount <= 0) return;
+  dailyStats[statKey] = (dailyStats[statKey] || 0) + amount;
+}
+
+function claimDailyMission(missionId) {
+  syncDailyAndWeeklyResets(true);
+  const mission = DAILY_MISSION_POOL.find(m => m.id === missionId);
+  if (!mission) return;
+  if (dailyClaimedIds.includes(missionId)) {
+    if (typeof showToast === 'function') showToast('✅ 이미 수령한 일일 미션 보상입니다.');
+    return;
+  }
+  const curVal = getDailyMissionProgress(mission);
+  if (curVal < mission.target) {
+    if (typeof showToast === 'function') showToast(`⏳ 아직 목표(${curVal}/${mission.target})에 도달하지 못했습니다.`);
+    return;
+  }
+  dailyClaimedIds.push(missionId);
+  const gAmt = Math.round(mission.goldReward * getGoldMultiplier());
+  keys += mission.keyReward;
+  gold += gAmt;
+  recordDailyProgress('codexClaims', 1);
+  if (typeof ensureAudio === 'function') {
+    ensureAudio();
+    playTone(587.3, 0.1, 'triangle', 0.07);
+    setTimeout(() => playTone(880, 0.2, 'triangle', 0.08), 90);
+  }
+  if (typeof showToast === 'function') {
+    showToast(`🎁 [${mission.title}] 수령! 🔑+${mission.keyReward} · 💰+${gAmt.toLocaleString()}G`);
+  }
+  if (typeof updateUI === 'function') updateUI();
+  if (typeof renderAgiteTab === 'function') renderAgiteTab(true);
+  if (typeof saveGameData === 'function') saveGameData(true);
+}
+
+function getWeeklyBossTierStatus() {
+  syncDailyAndWeeklyResets(true);
+  const ratio = weeklyBossMaxDamage / WEEKLY_BOSS_MAX_HP;
+  return {
+    joinEligible: weeklyBossMaxDamage > 0,
+    halfEligible: ratio >= 0.5,
+    defeatEligible: weeklyBossMaxDamage >= WEEKLY_BOSS_MAX_HP,
+    joinClaimed: Boolean(weeklyRewardClaimed && weeklyRewardClaimed.join),
+    halfClaimed: Boolean(weeklyRewardClaimed && weeklyRewardClaimed.half),
+    defeatClaimed: Boolean(weeklyRewardClaimed && weeklyRewardClaimed.defeat)
+  };
+}
+
+function claimWeeklyBossReward(tier) {
+  syncDailyAndWeeklyResets(true);
+  const st = getWeeklyBossTierStatus();
+  if (tier === 'join') {
+    if (!st.joinEligible || st.joinClaimed) return;
+    weeklyRewardClaimed.join = true;
+    keys += 1;
+    const gAmt = Math.round(500 * getGoldMultiplier());
+    gold += gAmt;
+    if (typeof showToast === 'function') showToast(`👑 주간보스 [참가] 보상 수령! 🔑+1 · 💰+${gAmt.toLocaleString()}G`);
+  } else if (tier === 'half') {
+    if (!st.halfEligible || st.halfClaimed) return;
+    weeklyRewardClaimed.half = true;
+    keys += 2;
+    const gAmt = Math.round(1500 * getGoldMultiplier());
+    gold += gAmt;
+    if (typeof showToast === 'function') showToast(`👑 주간보스 [50% 달성] 보상 수령! 🔑+2 · 💰+${gAmt.toLocaleString()}G`);
+  } else if (tier === 'defeat') {
+    if (!st.defeatEligible || st.defeatClaimed) return;
+    weeklyRewardClaimed.defeat = true;
+    keys += 4;
+    const gAmt = Math.round(4000 * getGoldMultiplier());
+    gold += gAmt;
+    if (typeof showToast === 'function') showToast(`👑 주간보스 [격파] 보상 수령! 🔑+4 · 💰+${gAmt.toLocaleString()}G`);
+  }
+  if (typeof updateUI === 'function') updateUI();
+  if (typeof renderAgiteTab === 'function') renderAgiteTab(true);
+  if (typeof saveGameData === 'function') saveGameData(true);
+}

@@ -41,6 +41,17 @@ function saveGameData(showBadgePulse = false) {
       unlockedHomeTier,
       welcomeBonusClaimed,
       onboardingDone,
+      dailyLastResetDate,
+      dailyMaxObservedDate,
+      dailySelectedIds: [...dailySelectedIds],
+      dailyStats: Object.assign({}, dailyStats),
+      dailyClaimedIds: [...dailyClaimedIds],
+      weeklyResetKey,
+      weeklyMaxObservedWeek,
+      weeklyDailyAttemptDate,
+      weeklyAttemptsLeft,
+      weeklyBossMaxDamage,
+      weeklyRewardClaimed: Object.assign({}, weeklyRewardClaimed),
       firstAdventureThiefPending,
       displayedHomeTier,
       introComicSeen,
@@ -178,6 +189,34 @@ function loadGameData() {
     if (typeof data.lastLoginDateStr === 'string') lastLoginDateStr = data.lastLoginDateStr;
     if (typeof data.welcomeBonusClaimed === 'boolean') welcomeBonusClaimed = data.welcomeBonusClaimed;
     onboardingDone = (typeof data.onboardingDone === 'boolean') ? data.onboardingDone : false;
+    if (typeof data.dailyLastResetDate === 'string') dailyLastResetDate = data.dailyLastResetDate;
+    if (typeof data.dailyMaxObservedDate === 'string') dailyMaxObservedDate = data.dailyMaxObservedDate;
+    if (Array.isArray(data.dailySelectedIds)) {
+      dailySelectedIds = data.dailySelectedIds.filter(id => DAILY_MISSION_POOL.some(m => m.id === id)).slice(0, 3);
+    }
+    if (data.dailyStats && typeof data.dailyStats === 'object') {
+      Object.keys(dailyStats).forEach(k => {
+        if (Number.isFinite(data.dailyStats[k])) dailyStats[k] = Math.max(0, data.dailyStats[k]);
+      });
+    }
+    if (Array.isArray(data.dailyClaimedIds)) {
+      dailyClaimedIds = [...new Set(data.dailyClaimedIds)];
+    }
+    if (typeof data.weeklyResetKey === 'string') weeklyResetKey = data.weeklyResetKey;
+    if (typeof data.weeklyMaxObservedWeek === 'string') weeklyMaxObservedWeek = data.weeklyMaxObservedWeek;
+    if (typeof data.weeklyDailyAttemptDate === 'string') weeklyDailyAttemptDate = data.weeklyDailyAttemptDate;
+    if (Number.isFinite(data.weeklyAttemptsLeft)) weeklyAttemptsLeft = Math.max(0, Math.min(WEEKLY_BOSS_DAILY_LIMIT, Math.floor(data.weeklyAttemptsLeft)));
+    if (Number.isFinite(data.weeklyBossMaxDamage)) weeklyBossMaxDamage = Math.max(0, data.weeklyBossMaxDamage);
+    if (data.weeklyRewardClaimed && typeof data.weeklyRewardClaimed === 'object') {
+      weeklyRewardClaimed = {
+        join: Boolean(data.weeklyRewardClaimed.join),
+        half: Boolean(data.weeklyRewardClaimed.half),
+        defeat: Boolean(data.weeklyRewardClaimed.defeat)
+      };
+    }
+    if (typeof syncDailyAndWeeklyResets === 'function') {
+      syncDailyAndWeeklyResets(true);
+    }
     if (typeof data.firstAdventureThiefPending === 'boolean') firstAdventureThiefPending = data.firstAdventureThiefPending;
     if (Number.isFinite(data.unlockedHomeTier)) {
       unlockedHomeTier = Math.max(0, Math.min(AGITE_HOMES.length - 1, data.unlockedHomeTier));

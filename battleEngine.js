@@ -506,6 +506,10 @@ function buyUpgrade(key) {
   if (gold < u.cost) return;
   gold -= u.cost;
   u.lv++;
+  if (typeof recordDailyProgress === 'function') {
+    recordDailyProgress('upgrades', 1);
+    recordDailyProgress('goldSpent', u.cost);
+  }
   trackEvent('upgrade_buy', { type: key, lv: u.lv });
   playTone(580, 0.12, 'sine', 0.06);
 
@@ -538,6 +542,7 @@ function useEquippedSkill(slotIdx) {
   ensureAudio();
   sk.cd = sk.maxCd;
   trackEvent('skill_use', { id: skillId });
+  if (typeof recordDailyProgress === 'function') recordDailyProgress('skills', 1);
   addFeverCharge(12);
 
   if (skillId === 'sherbet') {
@@ -755,6 +760,7 @@ function checkMonsterDeaths() {
   for (let i = monsters.length - 1; i >= 0; i--) {
     const m = monsters[i];
     if (m.hp <= 0) {
+      if (typeof recordDailyProgress === 'function') recordDailyProgress('kills', 1);
       addFeverCharge(m.isBoss ? 25 : (m.type === 'goldenThief' ? 35 : 4.5));
       const earnedGold = Math.round(m.gold * getGoldMultiplier());
 
@@ -831,6 +837,7 @@ function checkMonsterDeaths() {
       const clearedStage = stage;
       const elapsedSec = Math.round(stageTimerSec * 10) / 10;
       trackEvent('stage_clear', { stage: clearedStage, elapsed_sec: elapsedSec });
+      if (typeof recordDailyProgress === 'function') recordDailyProgress('stages', 1);
       stageTimerSec = 0;
       stage++;
       if (stage > maxStage) {
@@ -1556,6 +1563,7 @@ function stepGameFrame(now) {
       const isCrit = Math.random() < critChance;
       const finalDmg = isCrit ? Math.round(p.dmg * 1.85) : p.dmg;
       p.tx.hp -= finalDmg;
+      if (p.tx.isWeeklyBoss && typeof recordWeeklyBossDamage === 'function') recordWeeklyBossDamage(finalDmg);
       const hitColorMap = {
         carrotBasic: '#ff9f1c',
         carrotMic: '#f472b6',
@@ -2120,6 +2128,7 @@ function bootGame() {
   isGameBooted = true;
   trackEvent('page_view');
   loadGameData();
+  if (typeof syncDailyAndWeeklyResets === 'function') syncDailyAndWeeklyResets(false);
   recordDailyLoginAttendance(false);
   // First time watching -> start at Cut 1 (0) of the 4-cut comic; returning -> show Main Title Poster (4)!
   introStep = introComicSeen ? 4 : 0;

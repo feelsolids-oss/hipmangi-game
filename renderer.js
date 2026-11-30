@@ -3956,6 +3956,7 @@ function renderAgiteTab(rebuild = false) {
       </div>`
       : '';
     box.innerHTML = `
+      ${buildDailyAndWeeklyQuestTopHtml()}
       ${visitorBannerHtml}
       ${missionBannerHtml}
       <div class="flex items-center justify-between bg-emerald-950/50 border border-emerald-500/35 px-2.5 py-1.5 rounded-xl mb-0.5">
@@ -5691,3 +5692,138 @@ window.startOnboardingIfNeeded = startOnboardingIfNeeded;
 window.nextOnboardingStep = nextOnboardingStep;
 window.skipOnboarding = skipOnboarding;
 window.handleNowTodoClick = handleNowTodoClick;
+
+
+function startWeeklyBossChallenge() {
+  syncDailyAndWeeklyResets(true);
+  if (weeklyAttemptsLeft <= 0) {
+    if (typeof showToast === 'function') showToast('👑 오늘 주간 보스 도전 횟수(3/3)를 모두 사용했습니다!');
+    return;
+  }
+  weeklyAttemptsLeft -= 1;
+  isWeeklyBossBattle = true;
+  weeklyBossDamageThisRun = 0;
+  if (typeof ensureAudio === 'function') {
+    ensureAudio();
+    playTone(220, 0.14, 'sawtooth', 0.07);
+    setTimeout(() => playTone(330, 0.2, 'triangle', 0.08), 100);
+  }
+  if (typeof showToast === 'function') {
+    showToast(`👑 주간 보스 도전 시작! (남은 횟수 ${weeklyAttemptsLeft}/${WEEKLY_BOSS_DAILY_LIMIT}회)`);
+  }
+  if (typeof startAdventure === 'function' && gameState === 'LOBBY') {
+    startAdventure();
+  }
+  // Ensure a strong weekly boss target exists in current monsters list
+  if (typeof monsters !== 'undefined') {
+    const existingWb = monsters.find(m => m.isWeeklyBoss);
+    if (!existingWb) {
+      monsters.push({
+        type: 'lion',
+        name: '👑 주간 보스: 황금 사자군주',
+        isBoss: true,
+        isWeeklyBoss: true,
+        x: LOGICAL_WIDTH + 90,
+        y: 214,
+        hp: WEEKLY_BOSS_MAX_HP,
+        maxHp: WEEKLY_BOSS_MAX_HP,
+        atk: 12,
+        spd: 26,
+        gold: 500,
+        scale: 2.6,
+        atkCd: 0,
+        anim: 0
+      });
+    }
+  }
+  updateUI();
+  renderAgiteTab(true);
+  saveGameData(true);
+}
+
+function recordWeeklyBossDamage(dmg) {
+  if (!isWeeklyBossBattle || typeof dmg !== 'number' || !Number.isFinite(dmg) || dmg <= 0) return;
+  weeklyBossDamageThisRun += dmg;
+  if (weeklyBossDamageThisRun > weeklyBossMaxDamage) {
+    weeklyBossMaxDamage = Math.min(WEEKLY_BOSS_MAX_HP * 5, Math.round(weeklyBossDamageThisRun));
+  }
+}
+
+function buildDailyAndWeeklyQuestTopHtml() {
+  syncDailyAndWeeklyResets(true);
+  const selectedMissions = getSelectedDailyMissions();
+  const wbStatus = getWeeklyBossTierStatus();
+  const wbPct = Math.min(100, Math.round((weeklyBossMaxDamage / WEEKLY_BOSS_MAX_HP) * 100));
+
+  const dailyRowsHtml = selectedMissions.map(m => {
+    const cur = getDailyMissionProgress(m);
+    const done = cur >= m.target;
+    const claimed = dailyClaimedIds.includes(m.id);
+    const pct = Math.min(100, Math.round((cur / m.target) * 100));
+    const effGold = Math.round(m.goldReward * getGoldMultiplier());
+    return `
+      <div class="bg-slate-900/90 border border-slate-700/80 rounded-xl p-2 flex flex-col gap-1">
+        <div class="flex items-center justify-between gap-1.5">
+          <div class="min-w-0">
+            <div class="text-[11px] font-black text-white truncate">${m.icon} ${m.title}</div>
+            <div class="text-[10px] text-amber-300 font-bold truncate">보상: 🔑+${m.keyReward} · 💰+${effGold.toLocaleString()}G (${Math.min(cur, m.target)}/${m.target})</div>
+          </div>
+          <button onclick="claimDailyMission('${m.id}')" ${!done || claimed ? 'disabled' : ''} class="${
+            claimed ? 'bg-slate-800 text-slate-400 border border-slate-700' : 'game-btn-gold'
+          } px-2.5 py-1.5 rounded-lg text-[10px] font-black whitespace-nowrap flex-shrink-0 cursor-pointer">
+            ${claimed ? '수령완료' : (done ? '🎁 수령' : `${pct}%`)}
+          </button>
+        </div>
+        <div class="w-full h-1.5 bg-slate-950 rounded-full overflow-hidden">
+          <div class="h-full bg-gradient-to-r from-amber-400 to-emerald-400" style="width:${pct}%"></div>
+        </div>
+      </div>
+    `;
+  }).join('');
+
+  const weeklyCardHtml = `
+    <div class="bg-gradient-to-r from-indigo-950/85 via-purple-950/75 to-slate-900/90 border border-amber-400/50 rounded-xl p-2.5 flex flex-col gap-1.5 shadow">
+      <div class="flex items-center justify-between gap-2">
+        <div class="min-w-0">
+          <div class="text-xs font-black text-amber-300 truncate">👑 주간 보스 (${weeklyResetKey || getKstWeekStartMondayStr()}~)</div>
+          <div class="text-[10px] text-slate-300 truncate">최대 피해: <strong class="text-cyan-300">${weeklyBossMaxDamage.toLocaleString()}</strong> / ${WEEKLY_BOSS_MAX_HP.toLocaleString()} (${wbPct}%) · 남은 도전 ${weeklyAttemptsLeft}/${WEEKLY_BOSS_DAILY_LIMIT}회</div>
+        </div>
+        <button onclick="startWeeklyBossChallenge()" ${weeklyAttemptsLeft <= 0 ? 'disabled' : ''} class="game-btn-sonic px-2.5 py-1.5 rounded-lg text-[10px] font-black text-white whitespace-nowrap flex-shrink-0 cursor-pointer">
+          ${weeklyAttemptsLeft > 0 ? '⚔️ 도전' : '소진'}
+        </button>
+      </div>
+      <div class="grid grid-cols-3 gap-1">
+        <button onclick="claimWeeklyBossReward('join')" ${!wbStatus.joinEligible || wbStatus.joinClaimed ? 'disabled' : ''} class="${
+          wbStatus.joinClaimed ? 'bg-slate-800 text-slate-500' : 'game-btn-gold'
+        } py-1 px-1.5 rounded-lg text-[9px] font-black truncate cursor-pointer">
+          ${wbStatus.joinClaimed ? '참가✓' : '참가(1🔑)'}
+        </button>
+        <button onclick="claimWeeklyBossReward('half')" ${!wbStatus.halfEligible || wbStatus.halfClaimed ? 'disabled' : ''} class="${
+          wbStatus.halfClaimed ? 'bg-slate-800 text-slate-500' : 'game-btn-gold'
+        } py-1 px-1.5 rounded-lg text-[9px] font-black truncate cursor-pointer">
+          ${wbStatus.halfClaimed ? '50%✓' : '50%(2🔑)'}
+        </button>
+        <button onclick="claimWeeklyBossReward('defeat')" ${!wbStatus.defeatEligible || wbStatus.defeatClaimed ? 'disabled' : ''} class="${
+          wbStatus.defeatClaimed ? 'bg-slate-800 text-slate-500' : 'game-btn-gold'
+        } py-1 px-1.5 rounded-lg text-[9px] font-black truncate cursor-pointer">
+          ${wbStatus.defeatClaimed ? '격파✓' : '격파(4🔑)'}
+        </button>
+      </div>
+    </div>
+  `;
+
+  return `
+    <div class="bg-[#1b2438] border border-amber-400/50 rounded-2xl p-2.5 flex flex-col gap-2 mb-1 shadow">
+      <div class="flex items-center justify-between gap-1">
+        <span class="text-xs font-black text-amber-300 truncate">📅 오늘의 일일 미션 (3/12 · 00:00 KST 리셋)</span>
+        <span class="text-[10px] font-bold text-slate-400 whitespace-nowrap">${dailyLastResetDate || getKstDateStr()}</span>
+      </div>
+      ${dailyRowsHtml}
+      ${weeklyCardHtml}
+    </div>
+  `;
+}
+
+window.claimDailyMission = claimDailyMission;
+window.startWeeklyBossChallenge = startWeeklyBossChallenge;
+window.claimWeeklyBossReward = claimWeeklyBossReward;
